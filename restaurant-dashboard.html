@@ -1,0 +1,415 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Restaurant Dashboard | Restaurant Savings</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f5f7f5;
+  color: #222;
+}
+
+header {
+  background: #146b3a;
+  color: white;
+  text-align: center;
+  padding: 25px;
+}
+
+header a {
+  color: white;
+}
+
+.container {
+  max-width: 900px;
+  margin: 25px auto;
+  padding: 15px;
+}
+
+.card {
+  background: white;
+  padding: 22px;
+  margin-bottom: 20px;
+  border-radius: 12px;
+  box-shadow: 0 3px 12px #00000012;
+}
+
+h2, h3 {
+  color: #146b3a;
+}
+
+.status {
+  display: inline-block;
+  padding: 8px 15px;
+  border-radius: 20px;
+  font-weight: bold;
+}
+
+.pending {
+  background: #fff3cd;
+  color: #856404;
+}
+
+.approved {
+  background: #d4edda;
+  color: #155724;
+}
+
+.suspended {
+  background: #f8d7da;
+  color: #721c24;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 15px;
+}
+
+.stat {
+  background: white;
+  padding: 20px;
+  border-radius: 12px;
+  text-align: center;
+}
+
+.number {
+  font-size: 28px;
+  font-weight: bold;
+  color: #146b3a;
+}
+
+button, .button {
+  display: block;
+  width: 100%;
+  background: #146b3a;
+  color: white;
+  padding: 15px;
+  border: none;
+  border-radius: 8px;
+  margin-top: 12px;
+  font-size: 16px;
+  text-decoration: none;
+  text-align: center;
+  cursor: pointer;
+}
+
+button:disabled {
+  background: #e8e8e8;
+  color: #666;
+  cursor: default;
+}
+
+.plan {
+  background: #e8f5e9;
+  padding: 20px;
+  border-radius: 12px;
+  text-align: center;
+}
+
+footer {
+  text-align: center;
+  padding: 25px;
+  color: #666;
+}
+
+@media (max-width: 480px) {
+  .grid {
+    gap: 10px;
+  }
+
+  .stat, .plan {
+    padding: 12px;
+  }
+
+  .number {
+    font-size: 23px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>Restaurant Savings</h1>
+  <p>Restaurant Partner Dashboard</p>
+  <a href="/">Back to Home</a>
+</header>
+
+<main class="container">
+
+  <p id="message" role="status"
+    aria-live="polite">Loading dashboard...</p>
+
+  <div id="loginRequired" hidden>
+    <div class="card">
+      <h2>Please Log In</h2>
+      <a class="button" href="/account.html">
+        Log In / Create Account
+      </a>
+    </div>
+  </div>
+
+  <div id="dashboard" hidden>
+
+    <h2 id="welcome">Welcome</h2>
+
+    <div id="restaurants"></div>
+
+    <div class="grid">
+
+      <div class="stat">
+        <p>Active Offers</p>
+        <div class="number">--</div>
+      </div>
+
+      <div class="stat">
+        <p>Coupons Redeemed</p>
+        <div class="number">--</div>
+      </div>
+
+      <div class="stat">
+        <p>Customer Savings</p>
+        <div class="number">--</div>
+      </div>
+
+      <div class="stat">
+        <p>Membership</p>
+        <div class="number">--</div>
+      </div>
+
+    </div>
+
+    <p>Statistics will be available in a future update.</p>
+
+    <div class="card">
+
+      <h2>Business Management</h2>
+
+      <button disabled>Manage Restaurant</button>
+
+      <button disabled>Create & Manage Discounts</button>
+
+      <button disabled>Redeem Customer Coupons</button>
+
+      <button disabled>Sales & Performance</button>
+
+      <button disabled>Manage Subscription</button>
+
+      <a class="button" href="/restaurant.html">
+        Register Another Restaurant
+      </a>
+
+    </div>
+
+    <div class="card">
+
+      <h2>Restaurant Membership Plans</h2>
+
+      <div class="grid">
+
+        <div class="plan">
+          <h3>Basic</h3>
+          <div class="number">$49</div>
+          <p>Per month</p>
+        </div>
+
+        <div class="plan">
+          <h3>Premium</h3>
+          <div class="number">$99</div>
+          <p>Per month</p>
+        </div>
+
+      </div>
+
+      <p>Membership purchases coming soon.</p>
+
+    </div>
+
+    <button onclick="logout()">Log Out</button>
+
+  </div>
+
+</main>
+
+<footer>
+  Restaurant Savings &copy; All rights reserved.
+</footer>
+
+<script>
+
+const SUPABASE_URL = "YOUR_PROJECT_URL";
+const SUPABASE_KEY = "YOUR_PUBLISHABLE_KEY";
+
+const client = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+const message = document.getElementById("message");
+
+async function loadDashboard() {
+
+  try {
+
+    const { data: authData, error: authError } =
+      await client.auth.getUser();
+
+    if (authError || !authData.user) {
+
+      document.getElementById("loginRequired").hidden = false;
+      message.textContent = "";
+      return;
+
+    }
+
+    const user = authData.user;
+
+    document.getElementById("welcome").textContent =
+      "Welcome, " +
+      (user.user_metadata?.full_name || user.email);
+
+    const { data: memberships, error: memberError } =
+      await client
+        .from("restaurant_members")
+        .select("restaurant_id, member_role")
+        .eq("user_id", user.id);
+
+    if (memberError) throw memberError;
+
+    const restaurantList =
+      document.getElementById("restaurants");
+
+    restaurantList.replaceChildren();
+
+    if (memberships.length === 0) {
+
+      const card = document.createElement("div");
+      card.className = "card";
+
+      const heading = document.createElement("h3");
+      heading.textContent = "No Restaurants Registered";
+
+      const link = document.createElement("a");
+      link.href = "/restaurant.html";
+      link.className = "button";
+      link.textContent = "Register Your Restaurant";
+
+      card.append(heading, link);
+      restaurantList.appendChild(card);
+
+    } else {
+
+      const restaurantIds = memberships.map(
+        membership => membership.restaurant_id
+      );
+
+      const { data: restaurants, error: restaurantError } =
+        await client
+          .from("restaurants")
+          .select("id,name,city,state,zip_code,status")
+          .in("id", restaurantIds);
+
+      if (restaurantError) throw restaurantError;
+
+      restaurants.forEach(restaurant => {
+
+        const card = document.createElement("div");
+        card.className = "card";
+
+        const name = document.createElement("h2");
+        name.textContent = restaurant.name;
+
+        const address = document.createElement("p");
+        address.textContent =
+          restaurant.city + ", " +
+          restaurant.state + " " +
+          restaurant.zip_code;
+
+        const status = document.createElement("span");
+        status.className = "status " + restaurant.status;
+
+        const statusLabels = {
+          pending: "Pending Approval",
+          approved: "Approved",
+          suspended: "Suspended"
+        };
+
+        status.textContent =
+          statusLabels[restaurant.status] ||
+          restaurant.status;
+
+        const membership = memberships.find(
+          item => item.restaurant_id === restaurant.id
+        );
+
+        const role = document.createElement("p");
+        role.textContent =
+          "Business role: " + membership.member_role;
+
+        card.append(name, address, status, role);
+
+        if (restaurant.status === "pending") {
+
+          const notice = document.createElement("p");
+
+          notice.textContent =
+            "Your restaurant application is awaiting " +
+            "administrator approval.";
+
+          card.appendChild(notice);
+
+        }
+
+        restaurantList.appendChild(card);
+
+      });
+
+    }
+
+    document.getElementById("dashboard").hidden = false;
+
+    message.textContent = "";
+
+  } catch (error) {
+
+    message.textContent =
+      "Unable to load dashboard. Please try again.";
+
+    console.error(error);
+
+  }
+
+}
+
+async function logout() {
+
+  const { error } = await client.auth.signOut();
+
+  if (error) {
+    message.textContent = "Unable to log out.";
+    return;
+  }
+
+  window.location.href = "/account.html";
+
+}
+
+loadDashboard();
+
+</script>
+
+</body>
+</html>
