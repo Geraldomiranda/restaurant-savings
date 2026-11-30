@@ -638,9 +638,57 @@ async function logout() {
 
 }
 
+
+let changingOfferStatus = false;
+
+async function changeOfferStatus(offerId, newStatus) {
+
+  if (changingOfferStatus) return;
+
+  if (!confirm(
+    "Change this discount to " + newStatus + "?"
+  )) return;
+
+  changingOfferStatus = true;
+
+  message.textContent = "Updating discount...";
+
+  try {
+
+    const { error } = await client.rpc(
+      "update_restaurant_offer_status",
+      {
+        p_offer_id: offerId,
+        p_status: newStatus
+      }
+    );
+
+    if (error) throw error;
+
+    await loadOffers();
+
+    if (!message.textContent) {
+      message.textContent =
+        "Discount successfully updated to " + newStatus + ".";
+    }
+
+  } catch (error) {
+
+    message.textContent =
+      "Unable to update discount: " + error.message;
+
+  } finally {
+
+    changingOfferStatus = false;
+
+  }
+
+}
+
 initialize();
 
 </script>
+
 
 </body>
 </html>
