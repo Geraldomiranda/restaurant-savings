@@ -701,9 +701,85 @@ async function changeOfferStatus(offerId, newStatus) {
 
 }
 
+
+async function editDiscount(offer) {
+
+  const amount = prompt(
+    "Enter discount amount: 5, 10 or 20",
+    offer.discount_amount
+  );
+
+  if (amount === null) return;
+
+  if (![5, 10, 20].includes(Number(amount))) {
+    alert("Please enter 5, 10 or 20.");
+    return;
+  }
+
+  const minimum = prompt(
+    "Enter minimum purchase amount:",
+    offer.minimum_purchase
+  );
+
+  if (minimum === null) return;
+
+  if (
+    minimum.trim() === "" ||
+    !Number.isFinite(Number(minimum)) ||
+    Number(minimum) < Number(amount)
+  ) {
+    alert("Invalid minimum purchase amount.");
+    return;
+  }
+
+  const description = prompt(
+    "Enter discount description and restrictions:",
+    offer.description || ""
+  );
+
+  if (description === null) return;
+
+  if (!confirm(
+    "Save changes? This discount will return to draft status."
+  )) return;
+
+  message.textContent = "Saving changes...";
+
+  try {
+
+    const { error } = await client.rpc(
+      "edit_restaurant_offer",
+      {
+        p_offer_id: offer.id,
+        p_discount_amount: Number(amount),
+        p_minimum_purchase: Number(minimum),
+        p_description: description.trim(),
+        p_expires_at: offer.expires_at
+      }
+    );
+
+    if (error) throw error;
+
+    await loadOffers();
+
+    if (!message.textContent) {
+      message.textContent =
+        "Discount updated successfully. Publish it when ready.";
+    }
+
+  } catch (error) {
+
+    message.textContent =
+      "Unable to edit discount: " + error.message;
+
+  }
+
+}
+
 initialize();
 
 </script>
+
 
 
 </body>
