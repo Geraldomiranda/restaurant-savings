@@ -308,7 +308,76 @@ form.addEventListener("submit", async function(event) {
 
 });
 
+
 function showDashboard(user) {
+
+  loadVipStatus();
+
+
+  
+async function loadVipStatus() {
+
+  const status = document.getElementById(
+    "membershipStatus"
+  );
+
+  const details = document.getElementById(
+    "membershipDetails"
+  );
+
+  status.textContent = "Checking membership...";
+  details.textContent = "";
+
+  try {
+
+    const { data, error } = await client.rpc(
+      "get_my_vip_status"
+    );
+
+    if (error) throw error;
+
+    const membership = data?.[0];
+
+    if (!membership) {
+      throw new Error("Membership status unavailable");
+    }
+
+    if (membership.is_vip) {
+
+      status.textContent = "VIP Member";
+
+      const plan =
+        membership.membership_plan === "vip_yearly"
+        ? "Annual VIP Membership"
+        : "Monthly VIP Membership";
+
+      details.textContent =
+        plan + " | Current period ends: " +
+        new Date(
+          membership.membership_expires_at
+        ).toLocaleDateString();
+
+    } else {
+
+      status.textContent = "Free Member";
+
+      details.textContent =
+        "Upgrade to VIP to unlock exclusive restaurant coupons.";
+
+    }
+
+  } catch (error) {
+
+    status.textContent = "Membership unavailable";
+
+    details.textContent =
+      "Unable to check membership. Please refresh.";
+
+    console.error(error);
+
+  }
+
+}
 
   document.getElementById("authForm").hidden = true;
   document.getElementById("dashboard").hidden = false;
