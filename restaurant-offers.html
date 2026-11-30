@@ -489,7 +489,22 @@ if (!hasExpired) {
 
 }
 
-        list.appendChild(card);
+       
+if (!hasExpired && restaurant.status === "approved") {
+
+  const editButton = document.createElement("button");
+
+  editButton.textContent = "Edit Discount";
+  editButton.style.background = "#2563eb";
+
+  editButton.onclick = () => editDiscount(offer);
+
+  card.appendChild(editButton);
+
+}
+
+list.appendChild(card);
+
 
       });
 
