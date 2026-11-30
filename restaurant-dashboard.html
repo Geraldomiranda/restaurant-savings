@@ -385,11 +385,12 @@ async function loadDashboard() {
 
   } catch (error) {
 
-    message.textContent =
-      "Unable to load dashboard. Please try again.";
+message.textContent =
+  "Dashboard error: " +
+  (error.message || JSON.stringify(error));
 
-    console.error(error);
-
+console.error(error);
+    
   }
 
 }
