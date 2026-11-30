@@ -256,8 +256,10 @@ async function loadDashboard() {
 
       document.getElementById("loginRequired").hidden = false;
 
-      message.textContent =
-        "Please log in with your administrator account.";
+      
+        message.textContent = authError
+  ? "Authentication error: " + authError.message
+  : "No active login session found.";
 
       return;
 
