@@ -509,9 +509,48 @@ async function logout() {
 document.getElementById("filter")
   .addEventListener("change", displayRestaurants);
 
+
+document.getElementById("adminLoginForm")
+  .addEventListener("submit", async function(event) {
+
+    event.preventDefault();
+
+    const button =
+      document.getElementById("adminLoginButton");
+
+    button.disabled = true;
+    message.textContent = "Logging in...";
+
+    try {
+
+      const { data, error } =
+        await client.auth.signInWithPassword({
+          email: document.getElementById("adminEmail").value.trim(),
+          password: document.getElementById("adminPassword").value
+        });
+
+      if (error) throw error;
+
+      await loadDashboard();
+
+    } catch (error) {
+
+      message.textContent =
+        "Login error: " + error.message;
+
+    } finally {
+
+      document.getElementById("adminPassword").value = "";
+      button.disabled = false;
+
+    }
+
+  });
+
 loadDashboard();
 
 </script>
+
 
 </body>
 </html>
