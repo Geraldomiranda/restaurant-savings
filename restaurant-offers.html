@@ -1,0 +1,611 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Manage Discounts | Restaurant Savings</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f5f7f5;
+  color: #222;
+}
+
+header {
+  background: #146b3a;
+  color: white;
+  padding: 25px;
+  text-align: center;
+}
+
+header a {
+  color: white;
+}
+
+.container {
+  max-width: 800px;
+  margin: 25px auto;
+  padding: 15px;
+}
+
+.card {
+  background: white;
+  padding: 22px;
+  border-radius: 12px;
+  margin-bottom: 20px;
+  box-shadow: 0 3px 12px #00000012;
+  overflow-wrap: anywhere;
+}
+
+h2, h3 {
+  color: #146b3a;
+}
+
+label {
+  display: block;
+  margin-top: 15px;
+  font-weight: bold;
+}
+
+input, select, textarea {
+  width: 100%;
+  padding: 13px;
+  margin-top: 8px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  font-size: 16px;
+}
+
+textarea {
+  min-height: 100px;
+}
+
+button, .button {
+  display: block;
+  width: 100%;
+  padding: 15px;
+  margin-top: 20px;
+  background: #146b3a;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 16px;
+  cursor: pointer;
+  text-decoration: none;
+  text-align: center;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.discount {
+  font-size: 32px;
+  font-weight: bold;
+  color: #146b3a;
+}
+
+.status {
+  display: inline-block;
+  background: #eee;
+  padding: 8px 15px;
+  border-radius: 20px;
+  font-weight: bold;
+}
+
+.active {
+  background: #d4edda;
+  color: #155724;
+}
+
+.draft {
+  background: #fff3cd;
+  color: #856404;
+}
+
+.notice {
+  background: #e8f5e9;
+  padding: 15px;
+  border-radius: 8px;
+  margin-top: 15px;
+}
+
+footer {
+  padding: 25px;
+  text-align: center;
+  color: #666;
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+
+  <h1>Restaurant Savings</h1>
+
+  <p>Discount Management Center</p>
+
+  <a href="/restaurant-dashboard.html">
+    Back to Restaurant Dashboard
+  </a>
+
+</header>
+
+<main class="container">
+
+  <p id="message" role="status"
+    aria-live="polite">Loading...</p>
+
+  <div id="loginRequired" class="card" hidden>
+
+    <h2>Restaurant Owner Log In</h2>
+
+    <form id="loginForm">
+
+      <label for="email">Email Address</label>
+
+      <input id="email" type="email"
+        autocomplete="username" required>
+
+      <label for="password">Password</label>
+
+      <input id="password" type="password"
+        autocomplete="current-password" required>
+
+      <button id="loginButton" type="submit">
+        Log In
+      </button>
+
+    </form>
+
+  </div>
+
+  <div id="management" hidden>
+
+    <div class="card">
+
+      <h2>Select Your Restaurant</h2>
+
+      <select id="restaurantSelect"></select>
+
+      <p id="restaurantStatus"></p>
+
+    </div>
+
+    <div id="createCard" class="card" hidden>
+
+      <h2>Create New Discount</h2>
+
+      <form id="offerForm">
+
+        <label for="discountAmount">
+          Discount Amount
+        </label>
+
+        <select id="discountAmount" required>
+
+          <option value="5">$5 OFF</option>
+
+          <option value="10">$10 OFF</option>
+
+          <option value="20">$20 OFF</option>
+
+        </select>
+
+        <label for="minimumPurchase">
+          Minimum Purchase ($)
+        </label>
+
+        <input id="minimumPurchase"
+          type="number"
+          min="5"
+          max="99999999.99"
+          step="0.01"
+          placeholder="25.00"
+          required>
+
+        <label for="description">
+          Description & Restrictions
+        </label>
+
+        <textarea id="description"
+          maxlength="1000"
+          placeholder="Example: Dine-in only. Cannot be combined with other discounts."></textarea>
+
+        <label for="expiration">
+          Expiration Date (Optional)
+        </label>
+
+        <input id="expiration" type="date">
+
+        <div class="notice">
+
+          VIP Members Only
+
+          <p>
+            New discounts are saved as drafts.
+            They are not available to customers yet.
+          </p>
+
+        </div>
+
+        <button id="saveButton" type="submit">
+          Save Discount as Draft
+        </button>
+
+      </form>
+
+    </div>
+
+    <h2>My Restaurant Discounts</h2>
+
+    <div id="offerList"></div>
+
+  </div>
+
+  <button id="logoutButton" hidden onclick="logout()">
+    Log Out
+  </button>
+
+</main>
+
+<footer>
+  Restaurant Savings &copy; All rights reserved.
+</footer>
+
+<script>
+
+const SUPABASE_URL = "https://fwjyjguugaeqikkvbadh.supabase.co";
+const SUPABASE_KEY = "sb_publishable_ifVDDvGKQVPaN83w1elGgg_pn_ZBm1i";
+const client = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+const message = document.getElementById("message");
+const restaurantSelect =
+  document.getElementById("restaurantSelect");
+
+let restaurants = [];
+let loadVersion = 0;
+
+async function initialize() {
+
+  document.getElementById("management").hidden = true;
+
+  try {
+
+    const { data: authData, error: authError } =
+      await client.auth.getUser();
+
+    if (authError || !authData.user) {
+
+      document.getElementById("loginRequired").hidden = false;
+      message.textContent = "Please log in.";
+      return;
+
+    }
+
+    document.getElementById("loginRequired").hidden = true;
+    document.getElementById("logoutButton").hidden = false;
+
+    const { data: memberships, error: memberError } =
+      await client
+        .from("restaurant_members")
+        .select("restaurant_id,member_role")
+        .eq("user_id", authData.user.id)
+        .in("member_role", ["owner", "manager"]);
+
+    if (memberError) throw memberError;
+
+    if (!memberships || memberships.length === 0) {
+
+      message.textContent =
+        "No restaurants found for this owner or manager.";
+
+      return;
+
+    }
+
+    const ids = memberships.map(
+      item => item.restaurant_id
+    );
+
+    const { data, error } = await client
+      .from("restaurants")
+      .select("id,name,status")
+      .in("id", ids);
+
+    if (error) throw error;
+
+    restaurants = data || [];
+
+    if (restaurants.length === 0) {
+
+      message.textContent = "No accessible restaurants found.";
+      return;
+
+    }
+
+    restaurantSelect.replaceChildren();
+
+    restaurants.forEach(restaurant => {
+
+      const option = document.createElement("option");
+
+      option.value = restaurant.id;
+      option.textContent = restaurant.name;
+
+      restaurantSelect.appendChild(option);
+
+    });
+
+    document.getElementById("management").hidden = false;
+
+    await loadOffers();
+
+  } catch (error) {
+
+    message.textContent =
+      "Dashboard error: " + error.message;
+
+  }
+
+}
+
+async function loadOffers() {
+
+  const version = ++loadVersion;
+
+  const restaurant = restaurants.find(
+    item => item.id === restaurantSelect.value
+  );
+
+  if (!restaurant) return;
+
+  document.getElementById("restaurantStatus").textContent =
+    "Restaurant status: " + restaurant.status;
+
+  document.getElementById("createCard").hidden =
+    restaurant.status !== "approved";
+
+  const list = document.getElementById("offerList");
+
+  list.replaceChildren();
+  message.textContent = "Loading discounts...";
+
+  try {
+
+    const { data: offers, error } = await client
+      .from("offers")
+      .select(
+        "id,title,description,discount_amount," +
+        "minimum_purchase,vip_only,status,expires_at"
+      )
+      .eq("restaurant_id", restaurant.id)
+      .order("created_at", { ascending: false });
+
+    if (version !== loadVersion) return;
+
+    if (error) throw error;
+
+    if (!offers || offers.length === 0) {
+
+      list.textContent = "No discounts created yet.";
+
+    } else {
+
+      offers.forEach(offer => {
+
+        const card = document.createElement("div");
+        card.className = "card";
+
+        const amount = document.createElement("div");
+        amount.className = "discount";
+        amount.textContent =
+          "$" + offer.discount_amount + " OFF";
+
+        const minimum = document.createElement("p");
+        minimum.textContent =
+          "Minimum purchase: $" +
+          Number(offer.minimum_purchase).toFixed(2);
+
+        const description = document.createElement("p");
+        description.textContent =
+          offer.description || "No additional restrictions.";
+
+        const status = document.createElement("span");
+        status.className = "status " + offer.status;
+        status.textContent = offer.status.toUpperCase();
+
+        const vip = document.createElement("p");
+        vip.textContent = offer.vip_only
+          ? "VIP Exclusive"
+          : "Available to everyone";
+
+        const expiration = document.createElement("p");
+
+        expiration.textContent = offer.expires_at
+          ? "Expires: " +
+            new Date(offer.expires_at).toLocaleString()
+          : "No expiration date";
+
+        card.append(
+          amount,
+          minimum,
+          description,
+          status,
+          vip,
+          expiration
+        );
+
+        list.appendChild(card);
+
+      });
+
+    }
+
+    message.textContent = "";
+
+  } catch (error) {
+
+    if (version !== loadVersion) return;
+
+    message.textContent =
+      "Unable to load discounts: " + error.message;
+
+  }
+
+}
+
+document.getElementById("discountAmount")
+  .addEventListener("change", function() {
+
+    document.getElementById("minimumPurchase").min =
+      this.value;
+
+  });
+
+restaurantSelect.addEventListener("change", loadOffers);
+
+document.getElementById("offerForm")
+  .addEventListener("submit", async function(event) {
+
+    event.preventDefault();
+
+    const button = document.getElementById("saveButton");
+
+    button.disabled = true;
+    restaurantSelect.disabled = true;
+
+    message.textContent = "Saving discount...";
+
+    try {
+
+      const expiration =
+        document.getElementById("expiration").value;
+
+      const { error } = await client.rpc(
+        "create_restaurant_offer",
+        {
+          p_restaurant_id: restaurantSelect.value,
+
+          p_discount_amount: Number(
+            document.getElementById("discountAmount").value
+          ),
+
+          p_minimum_purchase: Number(
+            document.getElementById("minimumPurchase").value
+          ),
+
+          p_description:
+            document.getElementById("description").value.trim(),
+
+          p_expires_at: expiration
+            ? new Date(expiration + "T23:59:59").toISOString()
+            : null
+        }
+      );
+
+      if (error) throw error;
+
+      this.reset();
+
+      document.getElementById("minimumPurchase").min = "5";
+
+      await loadOffers();
+
+      if (!message.textContent) {
+
+        message.textContent =
+          "Discount successfully saved as a draft.";
+
+      }
+
+    } catch (error) {
+
+      message.textContent =
+        "Unable to save discount: " + error.message;
+
+    } finally {
+
+      button.disabled = false;
+      restaurantSelect.disabled = false;
+
+    }
+
+  });
+
+document.getElementById("loginForm")
+  .addEventListener("submit", async function(event) {
+
+    event.preventDefault();
+
+    const button = document.getElementById("loginButton");
+
+    button.disabled = true;
+    message.textContent = "Logging in...";
+
+    try {
+
+      const { error } = await client.auth.signInWithPassword({
+
+        email: document.getElementById("email").value.trim(),
+
+        password: document.getElementById("password").value
+
+      });
+
+      if (error) throw error;
+
+      await initialize();
+
+    } catch (error) {
+
+      message.textContent =
+        "Login error: " + error.message;
+
+    } finally {
+
+      document.getElementById("password").value = "";
+      button.disabled = false;
+
+    }
+
+  });
+
+async function logout() {
+
+  const { error } = await client.auth.signOut();
+
+  if (error) {
+
+    message.textContent = "Unable to log out.";
+    return;
+
+  }
+
+  window.location.reload();
+
+}
+
+initialize();
+
+</script>
+
+</body>
+</html>
