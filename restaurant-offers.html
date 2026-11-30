@@ -453,7 +453,42 @@ async function loadOffers() {
           expiration
         );
 
-        list.appendChild(card);
+        
+const actionButton = document.createElement("button");
+
+const hasExpired = offer.status === "expired" ||
+  (offer.expires_at &&
+   new Date(offer.expires_at).getTime() <= Date.now());
+
+if (!hasExpired) {
+
+  if (offer.status === "active") {
+
+    actionButton.textContent = "Pause Discount";
+    actionButton.style.background = "#856404";
+
+    actionButton.onclick = () =>
+      changeOfferStatus(offer.id, "paused");
+
+    card.appendChild(actionButton);
+
+  } else if (restaurant.status === "approved") {
+
+    actionButton.textContent =
+      offer.status === "paused"
+      ? "Reactivate Discount"
+      : "Publish Discount";
+
+    actionButton.onclick = () =>
+      changeOfferStatus(offer.id, "active");
+
+    card.appendChild(actionButton);
+
+  }
+
+}
+
+
 
       });
 
