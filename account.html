@@ -1,0 +1,350 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Account | Restaurant Savings</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f5f7f5;
+  color: #222;
+}
+
+header {
+  background: #146b3a;
+  color: white;
+  padding: 25px;
+  text-align: center;
+}
+
+header a {
+  color: white;
+  text-decoration: none;
+}
+
+.container {
+  max-width: 450px;
+  margin: 30px auto;
+  padding: 25px;
+  background: white;
+  border-radius: 15px;
+  box-shadow: 0 4px 15px #00000015;
+}
+
+h2 {
+  text-align: center;
+  color: #146b3a;
+}
+
+label {
+  display: block;
+  margin-top: 15px;
+  font-weight: bold;
+}
+
+input {
+  width: 100%;
+  padding: 14px;
+  margin-top: 8px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  font-size: 16px;
+}
+
+button {
+  width: 100%;
+  padding: 15px;
+  margin-top: 15px;
+  background: #146b3a;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.secondary {
+  background: #e8f5e9;
+  color: #146b3a;
+}
+
+#message {
+  text-align: center;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+footer {
+  text-align: center;
+  padding: 20px;
+  color: #666;
+}
+
+@media (max-width: 500px) {
+  .container {
+    margin: 20px 12px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>Restaurant Savings</h1>
+  <p>Eat More. Spend Less.</p>
+  <a href="/">Back to Home</a>
+</header>
+
+<div class="container">
+
+  <div id="authForm">
+
+    <h2 id="formTitle">Create Free Account</h2>
+
+    <form id="accountForm">
+
+      <div id="nameField">
+        <label for="fullName">Full Name</label>
+        <input id="fullName"
+          autocomplete="name"
+          placeholder="Enter your full name"
+          required>
+      </div>
+
+      <label for="email">Email Address</label>
+      <input id="email" type="email"
+        autocomplete="email"
+        placeholder="Enter your email"
+        required>
+
+      <label for="password">Password</label>
+      <input id="password" type="password"
+        autocomplete="new-password"
+        placeholder="At least 8 characters"
+        minlength="8" required>
+
+      <button id="submitButton" type="submit">
+        Create Free Account
+      </button>
+
+    </form>
+
+    <button class="secondary"
+      id="switchButton"
+      onclick="switchMode()">
+      Already a member? Log In
+    </button>
+
+  </div>
+
+  <div id="dashboard" hidden>
+
+    <h2>My Account</h2>
+
+    <p id="welcome"></p>
+
+    <p>You are signed in to Restaurant Savings.</p>
+
+    <h3>VIP Membership</h3>
+
+    <p>Monthly: $9.99</p>
+    <p>Annual: $79.99</p>
+
+    <p>Membership purchases coming soon.</p>
+
+    <button onclick="window.location.href='/'">
+      Browse Restaurants
+    </button>
+
+    <button class="secondary" onclick="logout()">
+      Log Out
+    </button>
+
+  </div>
+
+  <p id="message" role="status" aria-live="polite"></p>
+
+</div>
+
+<footer>
+  Restaurant Savings &copy; All rights reserved.
+</footer>
+
+<script>
+
+const SUPABASE_URL = "YOUR_PROJECT_URL";
+const SUPABASE_KEY = "YOUR_PUBLISHABLE_KEY";
+
+const client = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+let registerMode = true;
+
+const message = document.getElementById("message");
+const form = document.getElementById("accountForm");
+const submitButton = document.getElementById("submitButton");
+
+function switchMode() {
+
+  registerMode = !registerMode;
+
+  document.getElementById("nameField").hidden =
+    !registerMode;
+
+  document.getElementById("fullName").required =
+    registerMode;
+
+  document.getElementById("password").autocomplete =
+    registerMode ? "new-password" : "current-password";
+
+  document.getElementById("formTitle").textContent =
+    registerMode ? "Create Free Account" : "Log In";
+
+  submitButton.textContent =
+    registerMode ? "Create Free Account" : "Log In";
+
+  document.getElementById("switchButton").textContent =
+    registerMode
+      ? "Already a member? Log In"
+      : "New customer? Create Account";
+
+  message.textContent = "";
+}
+
+form.addEventListener("submit", async function(event) {
+
+  event.preventDefault();
+
+  const fullName = document.getElementById("fullName").value.trim();
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+
+  submitButton.disabled = true;
+  message.textContent = "Please wait...";
+
+  try {
+
+    if (registerMode) {
+
+      const { data, error } = await client.auth.signUp({
+        email: email,
+        password: password,
+        options: {
+          data: {
+            full_name: fullName
+          },
+          emailRedirectTo:
+            window.location.origin + "/account.html"
+        }
+      });
+
+      if (error) throw error;
+
+      if (data.session) {
+        showDashboard(data.session.user);
+      } else {
+        message.textContent =
+          "Check your email to confirm your account.";
+      }
+
+    } else {
+
+      const { data, error } =
+        await client.auth.signInWithPassword({
+          email: email,
+          password: password
+        });
+
+      if (error) throw error;
+
+      showDashboard(data.user);
+    }
+
+  } catch (error) {
+
+    message.textContent =
+      error.message || "Something went wrong.";
+
+  } finally {
+
+    submitButton.disabled = false;
+    document.getElementById("password").value = "";
+
+  }
+
+});
+
+function showDashboard(user) {
+
+  document.getElementById("authForm").hidden = true;
+  document.getElementById("dashboard").hidden = false;
+
+  document.getElementById("welcome").textContent =
+    "Welcome, " +
+    (user.user_metadata?.full_name || user.email);
+
+  message.textContent = "";
+
+}
+
+async function logout() {
+
+  const { error } = await client.auth.signOut();
+
+  if (error) {
+    message.textContent = error.message;
+    return;
+  }
+
+  window.location.reload();
+
+}
+
+async function checkSession() {
+
+  const { data, error } = await client.auth.getSession();
+
+  if (error) {
+    message.textContent = error.message;
+    return;
+  }
+
+  if (data.session) {
+    showDashboard(data.session.user);
+  }
+
+}
+
+client.auth.onAuthStateChange((event, session) => {
+  if (session) {
+    showDashboard(session.user);
+  } else {
+    document.getElementById("authForm").hidden = false;
+    document.getElementById("dashboard").hidden = true;
+  }
+});
+
+checkSession();
+
+</script>
+
+</body>
+</html>
