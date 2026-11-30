@@ -201,19 +201,105 @@ footer {
   <p>&copy; Restaurant Savings. All rights reserved.</p>
 </footer>
 
+
 <script>
-function searchRestaurants(event) {
+const SUPABASE_URL = "YOUR_PROJECT_URL";
+const SUPABASE_KEY = "YOUR_PUBLISHABLE_KEY";
+
+async function searchRestaurants(event) {
   event.preventDefault();
-  const location = document.getElementById("location").value.trim();
-  document.getElementById("message").textContent =
-    "Restaurant search for " + location +
-    " will be available when our database is connected.";
+
+  const location = document
+    .getElementById("location").value.trim();
+
+  const message = document.getElementById("message");
+
+  message.textContent = "Searching for restaurants...";
+
+  try {
+    const params = new URLSearchParams();
+
+    params.set(
+      "select",
+      "id,name,description,city,state,zip_code"
+    );
+
+    if (/^\d{5}$/.test(location)) {
+      params.set("zip_code", "eq." + location);
+    } else {
+      params.set("city", "ilike." + location);
+    }
+
+    params.set("limit", "50");
+
+    const response = await fetch(
+      SUPABASE_URL +
+      "/rest/v1/restaurant_directory?" +
+      params.toString(),
+      {
+        headers: {
+          apikey: SUPABASE_KEY
+        }
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error("Database connection failed");
+    }
+
+    const restaurants = await response.json();
+
+    message.replaceChildren();
+
+    if (restaurants.length === 0) {
+      message.textContent =
+        "No participating restaurants found.";
+      return;
+    }
+
+    const heading = document.createElement("h3");
+    heading.textContent =
+      restaurants.length + " restaurant(s) found";
+
+    message.appendChild(heading);
+
+    restaurants.forEach(restaurant => {
+      const card = document.createElement("div");
+
+      card.style.cssText =
+        "background:white;color:#222;padding:20px;" +
+        "margin:15px auto;border-radius:12px;" +
+        "max-width:500px;text-align:left;";
+
+      const name = document.createElement("h3");
+      name.textContent = restaurant.name;
+
+      const address = document.createElement("p");
+      address.textContent =
+        restaurant.city + ", " +
+        restaurant.state + " " +
+        restaurant.zip_code;
+
+      const description = document.createElement("p");
+      description.textContent =
+        restaurant.description || "";
+
+      card.append(name, address, description);
+      message.appendChild(card);
+    });
+
+  } catch (error) {
+    message.textContent =
+      "Unable to connect. Please try again.";
+    console.error(error);
+  }
 }
 
 function comingSoon() {
   alert("Coming soon! Restaurant Savings is under development.");
 }
 </script>
+
 
 </body>
 </html>
