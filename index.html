@@ -220,6 +220,7 @@ footer {
 const SUPABASE_URL = "https://fwjyjguugaeqikkvbadh.supabase.co";
 const SUPABASE_KEY = "sb_publishable_ifVDDvGKQVPaN83w1elGgg_pn_ZBm1i";
 
+
 async function searchRestaurants(event) {
   event.preventDefault();
 
@@ -231,6 +232,7 @@ async function searchRestaurants(event) {
   message.textContent = "Searching for restaurants...";
 
   try {
+
     const params = new URLSearchParams();
 
     params.set(
@@ -266,18 +268,23 @@ async function searchRestaurants(event) {
     message.replaceChildren();
 
     if (restaurants.length === 0) {
+
       message.textContent =
         "No participating restaurants found.";
+
       return;
+
     }
 
     const heading = document.createElement("h3");
+
     heading.textContent =
       restaurants.length + " restaurant(s) found";
 
     message.appendChild(heading);
 
-    restaurants.forEach(restaurant => {
+    for (const restaurant of restaurants) {
+
       const card = document.createElement("div");
 
       card.style.cssText =
@@ -286,32 +293,138 @@ async function searchRestaurants(event) {
         "max-width:500px;text-align:left;";
 
       const name = document.createElement("h3");
+
       name.textContent = restaurant.name;
 
       const address = document.createElement("p");
+
       address.textContent =
         restaurant.city + ", " +
         restaurant.state + " " +
         restaurant.zip_code;
 
       const description = document.createElement("p");
+
       description.textContent =
         restaurant.description || "";
 
       card.append(name, address, description);
+
       message.appendChild(card);
-    });
+
+      const offerParams = new URLSearchParams();
+
+      offerParams.set(
+        "select",
+        "title,discount_amount,minimum_purchase,vip_only"
+      );
+
+      offerParams.set(
+        "restaurant_id",
+        "eq." + restaurant.id
+      );
+
+      offerParams.set(
+        "order",
+        "discount_amount.asc"
+      );
+
+      const offerResponse = await fetch(
+        SUPABASE_URL +
+        "/rest/v1/offer_directory?" +
+        offerParams.toString(),
+        {
+          headers: {
+            apikey: SUPABASE_KEY
+          }
+        }
+      );
+
+      if (!offerResponse.ok) {
+
+        const notice = document.createElement("p");
+
+        notice.textContent =
+          "Unable to load discounts. Please try again.";
+
+        card.appendChild(notice);
+
+        continue;
+
+      }
+
+      const offers = await offerResponse.json();
+
+      if (offers.length === 0) {
+
+        const notice = document.createElement("p");
+
+        notice.textContent =
+          "No active discounts available.";
+
+        card.appendChild(notice);
+
+      }
+
+      for (const offer of offers) {
+
+        const discount = document.createElement("div");
+
+        discount.style.cssText =
+          "background:#e8f5e9;padding:18px;" +
+          "margin-top:15px;border-radius:10px;" +
+          "border:1px solid #c8e6c9;";
+
+        const amount = document.createElement("h2");
+
+        amount.style.color = "#146b3a";
+
+        amount.textContent =
+          "$" + offer.discount_amount + " OFF";
+
+        const minimum = document.createElement("p");
+
+        minimum.textContent =
+          "Minimum purchase: $" +
+          Number(offer.minimum_purchase).toFixed(2);
+
+        const membership = document.createElement("p");
+
+        membership.textContent = offer.vip_only
+          ? "🔒 VIP Exclusive"
+          : "Available to everyone";
+
+        discount.append(
+          amount,
+          minimum,
+          membership
+        );
+
+        card.appendChild(discount);
+
+      }
+
+    }
 
   } catch (error) {
+
     message.textContent =
       "Unable to connect. Please try again.";
+
     console.error(error);
+
   }
+
 }
 
 function comingSoon() {
-  alert("Coming soon! Restaurant Savings is under development.");
+
+  alert(
+    "Coming soon! Restaurant Savings is under development."
+  );
+
 }
+
 </script>
 
 
