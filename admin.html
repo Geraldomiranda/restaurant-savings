@@ -151,13 +151,41 @@ footer {
   <p id="message" role="status"
     aria-live="polite">Checking administrator access...</p>
 
-  <div id="loginRequired" hidden>
 
-    <a class="button" href="/account.html">
-      Administrator Log In
-    </a>
+<div id="loginRequired" hidden>
+
+  <div class="card">
+
+    <h2>Administrator Log In</h2>
+
+    <form id="adminLoginForm">
+
+      <label for="adminEmail">Email Address</label>
+
+      <input id="adminEmail"
+        type="email"
+        autocomplete="username"
+        style="width:100%;padding:12px;margin:10px 0;"
+        required>
+
+      <label for="adminPassword">Password</label>
+
+      <input id="adminPassword"
+        type="password"
+        autocomplete="current-password"
+        style="width:100%;padding:12px;margin:10px 0;"
+        required>
+
+      <button type="submit" id="adminLoginButton">
+        Log In
+      </button>
+
+    </form>
 
   </div>
+
+</div>
+
 
   <div id="dashboard" hidden>
 
