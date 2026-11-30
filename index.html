@@ -1,0 +1,219 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Restaurant Savings</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f5f7f5;
+  color: #222;
+}
+
+header {
+  background: #146b3a;
+  color: white;
+  padding: 22px;
+  text-align: center;
+}
+
+.hero {
+  background: #198754;
+  color: white;
+  padding: 45px 20px;
+  text-align: center;
+}
+
+.hero h2 {
+  font-size: 36px;
+  margin: 0 0 15px;
+}
+
+.search {
+  display: flex;
+  max-width: 500px;
+  margin: 25px auto 0;
+  gap: 8px;
+}
+
+input {
+  padding: 15px;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  font-size: 16px;
+}
+
+button {
+  background: #146b3a;
+  color: white;
+  border: none;
+  padding: 15px 22px;
+  border-radius: 8px;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+section {
+  max-width: 1000px;
+  margin: auto;
+  padding: 30px 20px;
+  text-align: center;
+}
+
+.cards {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 15px;
+}
+
+.card {
+  background: white;
+  padding: 25px 15px;
+  border-radius: 12px;
+  flex: 1 1 140px;
+  box-shadow: 0 3px 12px #00000012;
+}
+
+.price {
+  color: #146b3a;
+  font-size: 36px;
+  font-weight: bold;
+}
+
+.vip {
+  background: #e8f5e9;
+  border-radius: 15px;
+}
+
+footer {
+  background: #146b3a;
+  color: white;
+  text-align: center;
+  padding: 25px;
+  margin-top: 30px;
+}
+
+#message {
+  line-height: 1.5;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>Restaurant Savings</h1>
+  <p>Nationwide Restaurant Discounts</p>
+</header>
+
+<div class="hero">
+  <h2>Eat More. Spend Less.</h2>
+  <p>Discover exclusive restaurant savings across America.</p>
+
+  <form class="search" onsubmit="searchRestaurants(event)">
+    <input id="location" aria-label="City or ZIP code"
+      placeholder="Enter city or ZIP code" required>
+    <button type="submit">Search</button>
+  </form>
+
+  <p id="message" aria-live="polite"></p>
+</div>
+
+<section>
+  <h2>Discover Incredible Savings</h2>
+
+  <div class="cards">
+    <div class="card">
+      <div class="price">$5 OFF</div>
+      <p>Participating restaurants</p>
+    </div>
+
+    <div class="card">
+      <div class="price">$10 OFF</div>
+      <p>Exclusive discounts</p>
+    </div>
+
+    <div class="card">
+      <div class="price">$20 OFF</div>
+      <p>Even bigger savings</p>
+    </div>
+  </div>
+</section>
+
+<section class="vip">
+  <h2>Become a VIP Member</h2>
+  <p>Unlock exclusive restaurant coupons.</p>
+
+  <div class="cards">
+    <div class="card">
+      <h3>Monthly VIP</h3>
+      <div class="price">$9.99</div>
+      <p>Per month</p>
+      <button onclick="comingSoon()">Join Monthly</button>
+    </div>
+
+    <div class="card">
+      <h3>Annual VIP</h3>
+      <div class="price">$79.99</div>
+      <p>Per year</p>
+      <p>Save $39.89 annually</p>
+      <button onclick="comingSoon()">Join Annually</button>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Are You a Restaurant Owner?</h2>
+  <p>Grow your business with Restaurant Savings.</p>
+
+  <div class="cards">
+    <div class="card">
+      <h3>Basic Plan</h3>
+      <div class="price">$49</div>
+      <p>Per month</p>
+      <button onclick="comingSoon()">Get Started</button>
+    </div>
+
+    <div class="card">
+      <h3>Premium Plan</h3>
+      <div class="price">$99</div>
+      <p>Per month</p>
+      <button onclick="comingSoon()">Get Started</button>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <h3>Restaurant Savings</h3>
+  <p>Eat More. Spend Less.</p>
+  <p>Website under development.</p>
+  <p>&copy; Restaurant Savings. All rights reserved.</p>
+</footer>
+
+<script>
+function searchRestaurants(event) {
+  event.preventDefault();
+  const location = document.getElementById("location").value.trim();
+  document.getElementById("message").textContent =
+    "Restaurant search for " + location +
+    " will be available when our database is connected.";
+}
+
+function comingSoon() {
+  alert("Coming soon! Restaurant Savings is under development.");
+}
+</script>
+
+</body>
+</html>
