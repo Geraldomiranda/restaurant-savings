@@ -1,0 +1,767 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+
+<title>Redeem Coupon | Restaurant Savings</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+<style>
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f5f7f5;
+  color: #222;
+}
+
+header {
+  background: #146b3a;
+  color: white;
+  padding: 25px;
+  text-align: center;
+}
+
+header a {
+  color: white;
+}
+
+.container {
+  max-width: 550px;
+  margin: 25px auto;
+  padding: 15px;
+}
+
+.card {
+  background: white;
+  padding: 25px;
+  border-radius: 15px;
+  margin-bottom: 20px;
+  box-shadow: 0 3px 12px #00000012;
+}
+
+h2 {
+  color: #146b3a;
+  text-align: center;
+}
+
+button, .button {
+  display: block;
+  width: 100%;
+  padding: 15px;
+  margin-top: 12px;
+  background: #146b3a;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+  text-decoration: none;
+  text-align: center;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.secondary {
+  background: #555;
+}
+
+input, textarea {
+  width: 100%;
+  padding: 14px;
+  margin: 8px 0 15px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  font-size: 16px;
+}
+
+label {
+  font-weight: bold;
+}
+
+#reader {
+  width: 100%;
+  margin-top: 15px;
+  overflow: hidden;
+  border-radius: 10px;
+}
+
+#message {
+  text-align: center;
+  color: #b91c1c;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.success {
+  background: #e8f5e9;
+  color: #146b3a;
+  padding: 15px;
+  border-radius: 10px;
+  text-align: center;
+  font-weight: bold;
+}
+
+.receipt-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 12px 0;
+  border-bottom: 1px solid #ddd;
+}
+
+.total {
+  font-size: 25px;
+  font-weight: bold;
+  color: #146b3a;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+
+  <h1>Restaurant Savings</h1>
+
+  <p>Restaurant Coupon Redemption</p>
+
+  <a href="/restaurant-dashboard.html">
+    Back to Restaurant Dashboard
+  </a>
+
+</header>
+
+<div class="container">
+
+  <p id="message" role="status"></p>
+
+  <div class="card" id="loginCard" hidden>
+
+    <h2>Restaurant Staff Login</h2>
+
+    <form id="loginForm">
+
+      <input
+        id="email"
+        type="email"
+        placeholder="Email address"
+        autocomplete="email"
+        required
+      >
+
+      <input
+        id="password"
+        type="password"
+        placeholder="Password"
+        autocomplete="current-password"
+        required
+      >
+
+      <button type="submit" id="loginButton">
+        Log In
+      </button>
+
+    </form>
+
+  </div>
+
+  <div class="card" id="scannerCard" hidden>
+
+    <h2>Scan Customer Coupon</h2>
+
+    <p id="staffStatus"></p>
+
+    <button id="startCamera">
+      Start Camera Scanner
+    </button>
+
+    <button id="stopCamera"
+      class="secondary" hidden>
+      Stop Camera
+    </button>
+
+    <div id="reader"></div>
+
+    <hr>
+
+    <form id="redeemForm">
+
+      <label for="couponCode">
+        Customer Coupon Code
+      </label>
+
+      <textarea
+        id="couponCode"
+        rows="3"
+        maxlength="64"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="Scan QR code or paste coupon code"
+        required
+      ></textarea>
+
+      <label for="purchaseAmount">
+        Customer Purchase Amount ($)
+      </label>
+
+      <input
+        id="purchaseAmount"
+        type="number"
+        min="0.01"
+        max="99999999.99"
+        step="0.01"
+        inputmode="decimal"
+        placeholder="25.00"
+        required
+      >
+
+      <button type="submit" id="redeemButton">
+        Redeem Coupon
+      </button>
+
+    </form>
+
+    <p>
+      Verify the customer's purchase amount
+      before redeeming the coupon.
+    </p>
+
+    <button id="logoutButton" class="secondary">
+      Log Out
+    </button>
+
+  </div>
+
+  <div class="card" id="receiptCard" hidden>
+
+    <div class="success">
+      Coupon Successfully Redeemed
+    </div>
+
+    <h2 id="receiptRestaurant"></h2>
+
+    <div class="receipt-row">
+      <span>Purchase Amount</span>
+      <strong id="receiptPurchase"></strong>
+    </div>
+
+    <div class="receipt-row">
+      <span>VIP Discount</span>
+      <strong id="receiptDiscount"></strong>
+    </div>
+
+    <div class="receipt-row total">
+      <span>Final Amount</span>
+      <span id="receiptTotal"></span>
+    </div>
+
+    <p id="receiptDate"></p>
+
+    <p id="receiptReference"
+      style="font-size:12px;overflow-wrap:anywhere;">
+    </p>
+
+    <p>
+      This coupon has been used and cannot
+      be redeemed again.
+    </p>
+
+    <button id="nextCoupon">
+      Redeem Another Coupon
+    </button>
+
+    <a class="button secondary"
+       href="/restaurant-dashboard.html">
+      Return to Dashboard
+    </a>
+
+  </div>
+
+</div>
+
+<script>
+
+const SUPABASE_URL = "https://fwjyjguugaeqikkvbadh.supabase.co";
+const SUPABASE_KEY = "sb_publishable_ifVDDvGKQVPaN83w1elGgg_pn_ZBm1i";
+
+const client = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+const message =
+  document.getElementById("message");
+
+const loginCard =
+  document.getElementById("loginCard");
+
+const scannerCard =
+  document.getElementById("scannerCard");
+
+const receiptCard =
+  document.getElementById("receiptCard");
+
+const couponInput =
+  document.getElementById("couponCode");
+
+const purchaseInput =
+  document.getElementById("purchaseAmount");
+
+const redeemButton =
+  document.getElementById("redeemButton");
+
+const startButton =
+  document.getElementById("startCamera");
+
+const stopButton =
+  document.getElementById("stopCamera");
+
+let scanner = null;
+
+let cameraRunning = false;
+
+let scanAccepted = false;
+
+let redeeming = false;
+
+function money(value) {
+
+  return "$" + Number(value).toFixed(2);
+
+}
+
+async function initialize() {
+
+  message.textContent = "Checking authorization...";
+
+  loginCard.hidden = true;
+
+  scannerCard.hidden = true;
+
+  receiptCard.hidden = true;
+
+  try {
+
+    const { data: authData } =
+      await client.auth.getUser();
+
+    if (!authData.user) {
+
+      loginCard.hidden = false;
+
+      message.textContent = "";
+
+      return;
+
+    }
+
+    const { data: memberships, error } =
+      await client
+        .from("restaurant_members")
+        .select("restaurant_id,member_role")
+        .eq("user_id", authData.user.id);
+
+    if (error) throw error;
+
+    const authorized = memberships.some(member =>
+      ["owner", "manager", "employee"]
+        .includes(member.member_role)
+    );
+
+    if (!authorized) {
+
+      loginCard.hidden = false;
+
+      throw new Error(
+        "This account is not authorized to redeem coupons."
+      );
+
+    }
+
+    document.getElementById("staffStatus")
+      .textContent = "Authorized restaurant staff";
+
+    scannerCard.hidden = false;
+
+    message.textContent = "";
+
+  } catch (error) {
+
+    message.textContent = error.message;
+
+  }
+
+}
+
+document.getElementById("loginForm")
+  .addEventListener("submit", async function(event) {
+
+    event.preventDefault();
+
+    const button =
+      document.getElementById("loginButton");
+
+    button.disabled = true;
+
+    message.textContent = "Logging in...";
+
+    try {
+
+      const { error } =
+        await client.auth.signInWithPassword({
+
+          email: document.getElementById("email")
+            .value.trim(),
+
+          password: document.getElementById("password")
+            .value
+
+        });
+
+      if (error) throw error;
+
+      document.getElementById("password").value = "";
+
+      await initialize();
+
+    } catch (error) {
+
+      message.textContent = error.message;
+
+    } finally {
+
+      button.disabled = false;
+
+    }
+
+  });
+
+async function stopCamera() {
+
+  if (scanner && cameraRunning) {
+
+    try {
+
+      await scanner.stop();
+
+      cameraRunning = false;
+
+    } catch (error) {
+
+      message.textContent =
+        "Unable to stop camera. Please refresh the page.";
+
+      return false;
+
+    }
+
+  }
+
+  if (scanner) {
+
+    try {
+
+      scanner.clear();
+
+    } catch (error) {
+
+      console.error("Scanner cleanup failed");
+
+    }
+
+    scanner = null;
+
+  }
+
+  startButton.disabled = false;
+
+  startButton.hidden = false;
+
+  stopButton.hidden = true;
+
+  return true;
+
+}
+
+startButton.addEventListener("click", async function() {
+
+  if (cameraRunning || scanner) return;
+
+  startButton.disabled = true;
+
+  redeemButton.disabled = true;
+
+  scanAccepted = false;
+
+  message.textContent = "Starting camera...";
+
+  try {
+
+    if (typeof Html5Qrcode === "undefined") {
+
+      throw new Error("Scanner library unavailable");
+
+    }
+
+    scanner = new Html5Qrcode("reader");
+
+    await scanner.start(
+
+      { facingMode: "environment" },
+
+      {
+        fps: 10,
+        qrbox: { width: 220, height: 220 }
+      },
+
+      async function(decodedText) {
+
+        if (!cameraRunning || scanAccepted) return;
+
+        const code = decodedText.trim();
+
+        if (!/^[0-9a-f]{64}$/.test(code)) {
+
+          message.textContent =
+            "This is not a valid Restaurant Savings coupon.";
+
+          return;
+
+        }
+
+        scanAccepted = true;
+
+        couponInput.value = code;
+
+        const stopped = await stopCamera();
+
+        if (stopped) {
+
+          message.textContent =
+            "Coupon scanned. Enter the purchase amount.";
+
+          purchaseInput.focus();
+
+        }
+
+      },
+
+      function() {}
+
+    );
+
+    cameraRunning = true;
+
+    startButton.hidden = true;
+
+    stopButton.hidden = false;
+
+    message.textContent = "";
+
+  } catch (error) {
+
+    await stopCamera();
+
+    message.textContent =
+      "Camera unavailable. Allow camera access " +
+      "or enter the coupon code manually.";
+
+  } finally {
+
+    redeemButton.disabled = false;
+
+  }
+
+});
+
+stopButton.addEventListener("click", async function() {
+
+  await stopCamera();
+
+});
+
+document.getElementById("redeemForm")
+  .addEventListener("submit", async function(event) {
+
+    event.preventDefault();
+
+    if (redeeming) return;
+
+    const code = couponInput.value.trim();
+
+    const purchase = Number(purchaseInput.value);
+
+    if (!/^[0-9a-f]{64}$/.test(code)) {
+
+      message.textContent = "Invalid coupon code.";
+
+      return;
+
+    }
+
+    if (!Number.isFinite(purchase) || purchase <= 0) {
+
+      message.textContent =
+        "Enter a valid purchase amount.";
+
+      return;
+
+    }
+
+    if (!confirm(
+      "Redeem this coupon for a purchase of " +
+      money(purchase) +
+      "? Successful redemption cannot be undone here."
+    )) return;
+
+    redeeming = true;
+
+    redeemButton.disabled = true;
+
+    startButton.disabled = true;
+
+    message.textContent = "Verifying coupon...";
+
+    try {
+
+      await stopCamera();
+
+      startButton.disabled = true;
+
+      const { data, error } =
+        await client.rpc("redeem_restaurant_coupon", {
+
+          p_coupon_code: code,
+
+          p_purchase_amount: purchase
+
+        });
+
+      if (error) throw error;
+
+      const receipt = Array.isArray(data)
+        ? data[0]
+        : data;
+
+      if (!receipt || !receipt.redemption_id) {
+
+        throw new Error(
+          "Redemption could not be confirmed. " +
+          "Check the coupon status before applying a discount."
+        );
+
+      }
+
+      document.getElementById("receiptRestaurant")
+        .textContent = receipt.restaurant_name;
+
+      document.getElementById("receiptPurchase")
+        .textContent = money(receipt.purchase_amount);
+
+      document.getElementById("receiptDiscount")
+        .textContent = "-" + money(receipt.discount_amount);
+
+      document.getElementById("receiptTotal")
+        .textContent = money(receipt.final_amount);
+
+      document.getElementById("receiptDate")
+        .textContent =
+          new Date(receipt.redeemed_at).toLocaleString();
+
+      document.getElementById("receiptReference")
+        .textContent =
+          "Reference: " + receipt.redemption_id;
+
+      couponInput.value = "";
+
+      purchaseInput.value = "";
+
+      scannerCard.hidden = true;
+
+      receiptCard.hidden = false;
+
+      message.textContent = "";
+
+    } catch (error) {
+
+      message.textContent = error.message;
+
+    } finally {
+
+      redeeming = false;
+
+      redeemButton.disabled = false;
+
+      startButton.disabled = false;
+
+    }
+
+  });
+
+document.getElementById("nextCoupon")
+  .addEventListener("click", function() {
+
+    receiptCard.hidden = true;
+
+    scannerCard.hidden = false;
+
+    couponInput.value = "";
+
+    purchaseInput.value = "";
+
+    message.textContent = "";
+
+  });
+
+document.getElementById("logoutButton")
+  .addEventListener("click", async function() {
+
+    if (redeeming) return;
+
+    await stopCamera();
+
+    const { error } = await client.auth.signOut();
+
+    if (error) {
+
+      message.textContent = error.message;
+
+      return;
+
+    }
+
+    couponInput.value = "";
+
+    purchaseInput.value = "";
+
+    window.location.href = "/account.html";
+
+  });
+
+initialize();
+
+</script>
+
+</body>
+</html>
