@@ -500,6 +500,70 @@ try {
 
 
       message.appendChild(card);
+      
+try {
+
+  const menuPath = restaurant.id + "/menu.pdf";
+
+  const menuResponse = await fetch(
+    SUPABASE_URL +
+    "/storage/v1/object/sign/restaurant-menus/" +
+    menuPath,
+    {
+      method: "POST",
+      headers: {
+        apikey: SUPABASE_KEY,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        expiresIn: 600
+      })
+    }
+  );
+
+  if (menuResponse.ok) {
+
+    const menuData = await menuResponse.json();
+
+    if (menuData.signedURL) {
+
+      const menuButton = document.createElement("a");
+
+      menuButton.href =
+        SUPABASE_URL +
+        "/storage/v1" +
+        menuData.signedURL;
+
+      menuButton.target = "_blank";
+
+      menuButton.rel = "noopener noreferrer";
+
+      menuButton.textContent =
+        "View Restaurant Menu";
+
+      menuButton.style.cssText =
+        "display:block;" +
+        "background:#146b3a;" +
+        "color:white;" +
+        "padding:15px;" +
+        "margin:15px 0;" +
+        "border-radius:10px;" +
+        "text-align:center;" +
+        "font-weight:bold;" +
+        "text-decoration:none;";
+
+      card.appendChild(menuButton);
+
+    }
+
+  }
+
+} catch (menuError) {
+
+  console.error("Unable to load menu", menuError);
+
+}
+
 
       const offerParams = new URLSearchParams();
 
