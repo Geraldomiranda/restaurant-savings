@@ -309,6 +309,107 @@ params.set("select","id,name,description,city,state,zip_code,address,public_phon
 
       card.append(name, address, description);
       
+const details = document.createElement("div");
+
+details.style.cssText =
+  "background:#f4f7f4;padding:15px;border-radius:10px;margin:15px 0;";
+
+function addDetail(label, value) {
+
+  if (!value) return;
+
+  const line = document.createElement("p");
+
+  line.textContent = label + ": " + value;
+
+  details.appendChild(line);
+
+}
+
+addDetail("Cuisine", restaurant.cuisine_type);
+
+addDetail("Street Address", restaurant.address);
+
+addDetail("Phone", restaurant.public_phone);
+
+if (restaurant.website) {
+
+  try {
+
+    const url = new URL(restaurant.website);
+
+    if (["https:", "http:"].includes(url.protocol)) {
+
+      const website = document.createElement("a");
+
+      website.href = url.href;
+      website.target = "_blank";
+      website.rel = "noopener noreferrer";
+      website.textContent = "Visit Restaurant Website";
+
+      website.style.cssText =
+        "color:#146b3a;font-weight:bold;display:block;margin:10px 0;";
+
+      details.appendChild(website);
+
+    }
+
+  } catch (error) {
+
+    console.error("Invalid restaurant website");
+
+  }
+
+}
+
+const days = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday"
+];
+
+const hours = restaurant.business_hours || {};
+
+if (days.some(day => typeof hours[day] === "string" && hours[day].trim())) {
+
+  const hoursSection = document.createElement("details");
+
+  const heading = document.createElement("summary");
+
+  heading.textContent = "View Business Hours";
+
+  heading.style.cssText =
+    "color:#146b3a;font-weight:bold;cursor:pointer;padding:10px 0;";
+
+  hoursSection.appendChild(heading);
+
+  for (const day of days) {
+
+    const line = document.createElement("p");
+
+    line.textContent =
+      day + ": " + (typeof hours[day] === "string" && hours[day].trim()
+        ? hours[day] : "Not provided");
+
+    hoursSection.appendChild(line);
+
+  }
+
+  details.appendChild(hoursSection);
+
+}
+
+if (details.childElementCount > 0) {
+
+  card.appendChild(details);
+
+}
+
+      
 try {
 
   const photoResponse = await fetch(
