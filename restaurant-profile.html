@@ -1,0 +1,568 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport"
+content="width=device-width, initial-scale=1.0">
+
+<title>Manage Restaurant Profile</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f4f7f4;
+  color: #222;
+}
+
+header {
+  background: #146b3a;
+  color: white;
+  padding: 25px;
+  text-align: center;
+}
+
+header a {
+  color: white;
+}
+
+main {
+  max-width: 900px;
+  margin: auto;
+  padding: 20px;
+}
+
+.card {
+  background: white;
+  padding: 22px;
+  border-radius: 12px;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 8px #00000010;
+}
+
+h2, h3 {
+  color: #146b3a;
+}
+
+input, select, textarea {
+  width: 100%;
+  padding: 12px;
+  margin: 10px 0;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  font-size: 16px;
+}
+
+button, .button {
+  background: #146b3a;
+  color: white;
+  padding: 12px 20px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+  font-size: 16px;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+.delete {
+  background: #b91c1c;
+}
+
+.gallery {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(200px, 1fr));
+  gap: 15px;
+}
+
+.photo {
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+
+.photo img {
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+#message {
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>Restaurant Savings</h1>
+  <p>Manage Restaurant Profile</p>
+  <a href="/restaurant-dashboard.html">
+    Back to Restaurant Dashboard
+  </a>
+</header>
+
+<main>
+
+<p id="message" role="status"></p>
+
+<div id="loginRequired" class="card" hidden>
+  <h2>Please Log In</h2>
+  <a class="button" href="/account.html">
+    Log In
+  </a>
+</div>
+
+<div id="management" hidden>
+
+  <div class="card">
+
+    <h2>Select Restaurant</h2>
+
+    <select id="restaurantSelect"></select>
+
+    <p id="restaurantStatus"></p>
+
+  </div>
+
+  <div id="uploadCard" class="card" hidden>
+
+    <h2>Upload Restaurant Pictures</h2>
+
+    <form id="uploadForm">
+
+      <label>Picture Type</label>
+
+      <select id="photoType">
+        <option value="logo">Restaurant Logo</option>
+        <option value="cover">Cover Picture</option>
+        <option value="gallery">Gallery Photo</option>
+      </select>
+
+      <label>Select Picture</label>
+
+      <input
+        type="file"
+        id="photoFile"
+        accept="image/jpeg,image/png,image/webp"
+        required
+      >
+
+      <p>JPG, PNG or WebP. Maximum 5 MB.</p>
+
+      <label>Photo Caption (Optional)</label>
+
+      <input
+        type="text"
+        id="caption"
+        maxlength="300"
+        placeholder="Describe your picture"
+      >
+
+      <button id="uploadButton" type="submit">
+        Upload Picture
+      </button>
+
+    </form>
+
+  </div>
+
+  <div class="card">
+
+    <h2>My Restaurant Pictures</h2>
+
+    <div id="photoGallery" class="gallery"></div>
+
+  </div>
+
+</div>
+
+</main>
+
+<script>
+
+const SUPABASE_URL = "YOUR_PROJECT_URL";
+const SUPABASE_KEY = "YOUR_PUBLISHABLE_KEY";
+
+const client = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+const bucket = "restaurant-photos";
+
+const message = document.getElementById("message");
+
+const restaurantSelect =
+  document.getElementById("restaurantSelect");
+
+const uploadButton =
+  document.getElementById("uploadButton");
+
+let restaurants = [];
+let busy = false;
+let loadVersion = 0;
+
+function setBusy(value) {
+  busy = value;
+  uploadButton.disabled = value;
+  restaurantSelect.disabled = value;
+}
+
+async function initialize() {
+
+  try {
+
+    const { data, error } =
+      await client.auth.getUser();
+
+    if (error || !data.user) {
+      document.getElementById(
+        "loginRequired"
+      ).hidden = false;
+      return;
+    }
+
+    const { data: memberships, error: memberError } =
+      await client
+        .from("restaurant_members")
+        .select("restaurant_id,member_role")
+        .eq("user_id", data.user.id)
+        .in("member_role", ["owner", "manager"]);
+
+    if (memberError) throw memberError;
+
+    if (!memberships.length) {
+      message.textContent =
+        "No restaurants assigned to your account.";
+      return;
+    }
+
+    const ids = memberships.map(
+      item => item.restaurant_id
+    );
+
+    const { data: records, error: restaurantError } =
+      await client
+        .from("restaurants")
+        .select("id,name,status")
+        .in("id", ids);
+
+    if (restaurantError) throw restaurantError;
+
+    restaurants = records;
+
+    restaurantSelect.replaceChildren();
+
+    for (const restaurant of restaurants) {
+
+      const option = document.createElement("option");
+
+      option.value = restaurant.id;
+      option.textContent = restaurant.name;
+
+      restaurantSelect.appendChild(option);
+
+    }
+
+    document.getElementById(
+      "management"
+    ).hidden = false;
+
+    await loadPhotos();
+
+  } catch (error) {
+
+    message.textContent = error.message;
+
+  }
+
+}
+
+async function loadPhotos() {
+
+  const version = ++loadVersion;
+
+  const restaurant = restaurants.find(
+    item => item.id === restaurantSelect.value
+  );
+
+  const gallery =
+    document.getElementById("photoGallery");
+
+  gallery.replaceChildren();
+
+  if (!restaurant) return;
+
+  document.getElementById(
+    "restaurantStatus"
+  ).textContent = "Status: " + restaurant.status;
+
+  document.getElementById(
+    "uploadCard"
+  ).hidden = restaurant.status !== "approved";
+
+  try {
+
+    const { data: photos, error } =
+      await client
+        .from("restaurant_photos")
+        .select("*")
+        .eq("restaurant_id", restaurant.id)
+        .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    if (version !== loadVersion) return;
+
+    if (!photos.length) {
+      gallery.textContent =
+        "No pictures uploaded yet.";
+      return;
+    }
+
+    for (const photo of photos) {
+
+      const { data } = await client.storage
+        .from(bucket)
+        .createSignedUrl(photo.storage_path, 3600);
+
+      if (version !== loadVersion) return;
+
+      const card = document.createElement("div");
+      card.className = "photo";
+
+      if (data?.signedUrl) {
+
+        const image = document.createElement("img");
+
+        image.src = data.signedUrl;
+        image.alt = photo.caption || photo.photo_type;
+
+        card.appendChild(image);
+
+      }
+
+      const type = document.createElement("h3");
+      type.textContent = photo.photo_type;
+
+      const caption = document.createElement("p");
+      caption.textContent = photo.caption || "";
+
+      const button = document.createElement("button");
+
+      button.textContent = "Delete Picture";
+      button.className = "delete";
+
+      button.onclick = () => deletePhoto(photo);
+
+      card.append(type, caption, button);
+
+      gallery.appendChild(card);
+
+    }
+
+  } catch (error) {
+
+    message.textContent = error.message;
+
+  }
+
+}
+
+document.getElementById("uploadForm")
+.addEventListener("submit", async function(event) {
+
+  event.preventDefault();
+
+  if (busy) return;
+
+  const restaurantId = restaurantSelect.value;
+
+  const file =
+    document.getElementById("photoFile").files[0];
+
+  const photoType =
+    document.getElementById("photoType").value;
+
+  const caption =
+    document.getElementById("caption").value.trim();
+
+  const extensions = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp"
+  };
+
+  if (!file || !extensions[file.type]) {
+
+    message.textContent =
+      "Please select a JPG, PNG or WebP picture.";
+
+    return;
+
+  }
+
+  if (file.size > 5 * 1024 * 1024) {
+
+    message.textContent =
+      "Picture must be smaller than 5 MB.";
+
+    return;
+
+  }
+
+  const path =
+    restaurantId + "/" +
+    crypto.randomUUID() + "." +
+    extensions[file.type];
+
+  setBusy(true);
+
+  message.textContent = "Uploading picture...";
+
+  try {
+
+    const { error: uploadError } =
+      await client.storage
+        .from(bucket)
+        .upload(path, file, {
+          contentType: file.type,
+          upsert: false
+        });
+
+    if (uploadError) throw uploadError;
+
+    const { error: registerError } =
+      await client.rpc(
+        "register_restaurant_photo",
+        {
+          p_restaurant_id: restaurantId,
+          p_storage_path: path,
+          p_photo_type: photoType,
+          p_caption: caption
+        }
+      );
+
+    if (registerError) {
+
+      const { error: cleanupError } =
+        await client.storage
+          .from(bucket)
+          .remove([path]);
+
+      if (cleanupError) {
+        throw new Error(
+          registerError.message +
+          " — File cleanup also failed."
+        );
+      }
+
+      throw registerError;
+
+    }
+
+    document.getElementById("uploadForm").reset();
+
+    message.textContent =
+      "Picture uploaded successfully!";
+
+    await loadPhotos();
+
+  } catch (error) {
+
+    message.textContent = error.message;
+
+  } finally {
+
+    setBusy(false);
+
+  }
+
+});
+
+async function deletePhoto(photo) {
+
+  if (busy) return;
+
+  if (!confirm("Delete this picture?")) return;
+
+  setBusy(true);
+
+  try {
+
+    const { data: path, error } =
+      await client.rpc(
+        "remove_restaurant_photo",
+        {
+          p_photo_id: photo.id
+        }
+      );
+
+    if (error) throw error;
+
+    const { error: storageError } =
+      await client.storage
+        .from(bucket)
+        .remove([path]);
+
+    if (storageError) {
+
+      message.textContent =
+        "Photo removed from profile, but file cleanup failed.";
+
+    } else {
+
+      message.textContent =
+        "Picture deleted successfully.";
+
+    }
+
+    await loadPhotos();
+
+  } catch (error) {
+
+    message.textContent = error.message;
+
+  } finally {
+
+    setBusy(false);
+
+  }
+
+}
+
+restaurantSelect.addEventListener(
+  "change",
+  loadPhotos
+);
+
+initialize();
+
+</script>
+
+</body>
+</html>
