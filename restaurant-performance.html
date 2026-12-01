@@ -1,0 +1,502 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sales & Performance | Restaurant Savings</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f5f7f5;
+  color: #222;
+}
+
+header {
+  background: #146b3a;
+  color: white;
+  padding: 25px;
+  text-align: center;
+}
+
+header a {
+  color: white;
+}
+
+.container {
+  max-width: 900px;
+  margin: 25px auto;
+  padding: 15px;
+}
+
+.card {
+  background: white;
+  padding: 22px;
+  margin-bottom: 20px;
+  border-radius: 12px;
+  box-shadow: 0 3px 12px #00000012;
+}
+
+h2, h3 {
+  color: #146b3a;
+}
+
+select, button, .button {
+  width: 100%;
+  padding: 14px;
+  border-radius: 8px;
+  font-size: 16px;
+  margin: 10px 0;
+}
+
+select {
+  background: white;
+  border: 1px solid #ccc;
+}
+
+button, .button {
+  display: block;
+  background: #146b3a;
+  color: white;
+  border: none;
+  cursor: pointer;
+  text-align: center;
+  text-decoration: none;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.stat {
+  background: #e8f5e9;
+  padding: 20px 10px;
+  text-align: center;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+
+.number {
+  color: #146b3a;
+  font-size: 28px;
+  font-weight: bold;
+}
+
+.main-stat {
+  background: #146b3a;
+  color: white;
+  padding: 25px;
+  border-radius: 12px;
+  text-align: center;
+  margin-bottom: 15px;
+}
+
+.main-stat .number {
+  color: white;
+  font-size: 36px;
+}
+
+.bar {
+  display: flex;
+  height: 25px;
+  background: #eee;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+#salesBar {
+  background: #198754;
+  width: 0;
+}
+
+#discountBar {
+  background: #eab308;
+  width: 0;
+}
+
+.legend {
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+footer {
+  text-align: center;
+  padding: 25px;
+  color: #666;
+}
+
+@media (max-width: 480px) {
+  .number {
+    font-size: 22px;
+  }
+
+  .stat {
+    padding: 15px 8px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>Restaurant Savings</h1>
+  <p>Sales & Performance</p>
+
+  <a href="/restaurant-dashboard.html">
+    Back to Restaurant Dashboard
+  </a>
+</header>
+
+<main class="container">
+
+  <p id="message" role="status"
+     aria-live="polite">Loading reports...</p>
+
+  <div id="loginRequired" class="card" hidden>
+    <h2>Please Log In</h2>
+
+    <a class="button" href="/account.html">
+      Log In
+    </a>
+  </div>
+
+  <div id="reportPage" hidden>
+
+    <div class="card">
+
+      <h2>Performance Report</h2>
+
+      <label for="restaurantSelect">
+        Select Restaurant
+      </label>
+
+      <select id="restaurantSelect"></select>
+
+      <label for="periodSelect">
+        Reporting Period
+      </label>
+
+      <select id="periodSelect">
+        <option value="today">Today</option>
+        <option value="7days">Last 7 Days</option>
+        <option value="30days" selected>
+          Last 30 Days
+        </option>
+        <option value="all">All Time</option>
+      </select>
+
+      <button onclick="loadReport()">
+        Refresh Report
+      </button>
+
+    </div>
+
+    <div id="results" hidden>
+
+      <div class="main-stat">
+        <p>Recorded Purchase Volume</p>
+        <div class="number" id="purchaseVolume">
+          $0.00
+        </div>
+      </div>
+
+      <div class="grid">
+
+        <div class="stat">
+          <div class="number" id="netSales">$0.00</div>
+          <p>Sales After Discounts</p>
+        </div>
+
+        <div class="stat">
+          <div class="number" id="savings">$0.00</div>
+          <p>Customer Savings</p>
+        </div>
+
+        <div class="stat">
+          <div class="number" id="coupons">0</div>
+          <p>Coupons Redeemed</p>
+        </div>
+
+        <div class="stat">
+          <div class="number" id="customers">0</div>
+          <p>Unique Customers</p>
+        </div>
+
+      </div>
+
+      <div class="card" style="margin-top:20px">
+
+        <h2>Sales Breakdown</h2>
+
+        <div class="bar">
+          <div id="salesBar"></div>
+          <div id="discountBar"></div>
+        </div>
+
+        <div class="legend">
+
+          <p style="color:#198754">
+            Sales after discounts:
+            <strong id="salesLegend">$0.00</strong>
+          </p>
+
+          <p style="color:#856404">
+            Customer discounts:
+            <strong id="discountLegend">$0.00</strong>
+          </p>
+
+        </div>
+
+        <p style="font-size:13px;color:#666">
+          Reports are based on recorded coupon
+          redemptions, not verified payment transactions.
+        </p>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</main>
+
+<footer>
+  Restaurant Savings &copy; All rights reserved.
+</footer>
+
+<script>
+
+const SUPABASE_URL = "https://fwjyjguugaeqikkvbadh.supabase.co";
+const SUPABASE_KEY = "sb_publishable_ifVDDvGKQVPaN83w1elGgg_pn_ZBm1i";
+
+const client = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+const message = document.getElementById("message");
+
+const restaurantSelect =
+  document.getElementById("restaurantSelect");
+
+const periodSelect =
+  document.getElementById("periodSelect");
+
+let reportRequest = 0;
+
+function money(value) {
+  return Number(value || 0).toLocaleString(
+    "en-US",
+    {
+      style: "currency",
+      currency: "USD"
+    }
+  );
+}
+
+async function initialize() {
+
+  try {
+
+    const { data: authData, error: authError } =
+      await client.auth.getUser();
+
+    if (authError || !authData.user) {
+
+      document.getElementById(
+        "loginRequired"
+      ).hidden = false;
+
+      message.textContent = "";
+      return;
+
+    }
+
+    const { data: memberships, error: memberError } =
+      await client
+        .from("restaurant_members")
+        .select("restaurant_id,member_role")
+        .eq("user_id", authData.user.id)
+        .in("member_role", ["owner", "manager"]);
+
+    if (memberError) throw memberError;
+
+    if (!memberships.length) {
+
+      message.textContent =
+        "No authorized restaurants found.";
+
+      return;
+
+    }
+
+    const restaurantIds = memberships.map(
+      item => item.restaurant_id
+    );
+
+    const { data: restaurants, error } =
+      await client
+        .from("restaurants")
+        .select("id,name")
+        .in("id", restaurantIds)
+        .order("name");
+
+    if (error) throw error;
+
+    if (!restaurants.length) {
+
+      message.textContent =
+        "No restaurants found.";
+
+      return;
+
+    }
+
+    restaurantSelect.replaceChildren();
+
+    for (const restaurant of restaurants) {
+
+      const option = document.createElement("option");
+
+      option.value = restaurant.id;
+      option.textContent = restaurant.name;
+
+      restaurantSelect.appendChild(option);
+
+    }
+
+    document.getElementById(
+      "reportPage"
+    ).hidden = false;
+
+    await loadReport();
+
+  } catch (error) {
+
+    message.textContent =
+      "Unable to load reports: " + error.message;
+
+    console.error(error);
+
+  }
+
+}
+
+async function loadReport() {
+
+  const requestId = ++reportRequest;
+
+  message.textContent = "Loading performance report...";
+
+  document.getElementById("results").hidden = true;
+
+  try {
+
+    const { data, error } = await client.rpc(
+      "get_restaurant_performance",
+      {
+        p_restaurant_id: restaurantSelect.value,
+        p_period: periodSelect.value
+      }
+    );
+
+    if (requestId !== reportRequest) return;
+
+    if (error) throw error;
+
+    const result = Array.isArray(data)
+      ? data[0]
+      : data;
+
+    if (!result) {
+      throw new Error("No report available");
+    }
+
+    const purchase = Number(result.purchase_volume || 0);
+    const savings = Number(result.customer_savings || 0);
+    const sales = Number(result.net_sales || 0);
+
+    document.getElementById(
+      "purchaseVolume"
+    ).textContent = money(purchase);
+
+    document.getElementById(
+      "netSales"
+    ).textContent = money(sales);
+
+    document.getElementById(
+      "savings"
+    ).textContent = money(savings);
+
+    document.getElementById(
+      "coupons"
+    ).textContent = result.coupons_redeemed;
+
+    document.getElementById(
+      "customers"
+    ).textContent = result.unique_customers;
+
+    document.getElementById(
+      "salesLegend"
+    ).textContent = money(sales);
+
+    document.getElementById(
+      "discountLegend"
+    ).textContent = money(savings);
+
+    const salesPercent = purchase > 0
+      ? Math.max(0, Math.min(100, sales / purchase * 100))
+      : 0;
+
+    const discountPercent = purchase > 0
+      ? Math.max(0, Math.min(100, savings / purchase * 100))
+      : 0;
+
+    document.getElementById(
+      "salesBar"
+    ).style.width = salesPercent + "%";
+
+    document.getElementById(
+      "discountBar"
+    ).style.width = discountPercent + "%";
+
+    document.getElementById(
+      "results"
+    ).hidden = false;
+
+    message.textContent = "";
+
+  } catch (error) {
+
+    if (requestId !== reportRequest) return;
+
+    message.textContent =
+      "Report error: " + error.message;
+
+    console.error(error);
+
+  }
+
+}
+
+restaurantSelect.addEventListener("change", loadReport);
+
+periodSelect.addEventListener("change", loadReport);
+
+initialize();
+
+</script>
+
+</body>
+</html>
