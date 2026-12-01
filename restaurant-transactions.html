@@ -1,0 +1,646 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transaction History | Restaurant Savings</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f5f7f5;
+  color: #222;
+}
+
+header {
+  background: #146b3a;
+  color: white;
+  text-align: center;
+  padding: 25px;
+}
+
+header a {
+  color: white;
+}
+
+.container {
+  max-width: 900px;
+  margin: 25px auto;
+  padding: 15px;
+}
+
+.card {
+  background: white;
+  padding: 22px;
+  margin-bottom: 20px;
+  border-radius: 12px;
+  box-shadow: 0 3px 12px #00000012;
+}
+
+h2, h3 {
+  color: #146b3a;
+}
+
+select, button, .button {
+  width: 100%;
+  padding: 14px;
+  border-radius: 8px;
+  font-size: 16px;
+  margin-top: 10px;
+}
+
+select {
+  background: white;
+  border: 1px solid #ccc;
+}
+
+button, .button {
+  display: block;
+  background: #146b3a;
+  color: white;
+  border: none;
+  cursor: pointer;
+  text-decoration: none;
+  text-align: center;
+}
+
+button:disabled {
+  background: #ddd;
+  color: #777;
+  cursor: default;
+}
+
+.transaction {
+  background: white;
+  padding: 20px;
+  margin-bottom: 15px;
+  border-radius: 12px;
+  border-left: 5px solid #198754;
+  box-shadow: 0 3px 10px #00000010;
+}
+
+.status {
+  display: inline-block;
+  background: #d4edda;
+  color: #155724;
+  padding: 7px 12px;
+  border-radius: 20px;
+  font-weight: bold;
+}
+
+.detail {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 10px 0;
+}
+
+.final {
+  border-top: 1px solid #ddd;
+  font-size: 22px;
+  font-weight: bold;
+  color: #146b3a;
+}
+
+.reference {
+  color: #777;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.stat {
+  background: #e8f5e9;
+  padding: 18px;
+  border-radius: 10px;
+  text-align: center;
+}
+
+.number {
+  color: #146b3a;
+  font-size: 26px;
+  font-weight: bold;
+}
+
+footer {
+  text-align: center;
+  padding: 25px;
+  color: #666;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+@media (max-width: 480px) {
+  .number {
+    font-size: 22px;
+  }
+
+  .card, .transaction {
+    padding: 15px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>Restaurant Savings</h1>
+  <p>Coupon Transaction History</p>
+
+  <a href="/restaurant-dashboard.html">
+    Back to Restaurant Dashboard
+  </a>
+</header>
+
+<main class="container">
+
+  <p id="message" role="status"
+     aria-live="polite">
+    Loading transactions...
+  </p>
+
+  <div id="loginRequired" class="card" hidden>
+
+    <h2>Please Log In</h2>
+
+    <a class="button" href="/account.html">
+      Log In
+    </a>
+
+  </div>
+
+  <div id="historyPage" hidden>
+
+    <div class="card">
+
+      <h2>Transaction History</h2>
+
+      <label for="restaurantSelect">
+        Select Restaurant
+      </label>
+
+      <select id="restaurantSelect"></select>
+
+      <button id="refreshButton">
+        Refresh Transactions
+      </button>
+
+      <a class="button"
+         href="/restaurant-performance.html">
+        View Sales & Performance
+      </a>
+
+    </div>
+
+    <div id="summary" class="card" hidden>
+
+      <h3>Current Page Summary</h3>
+
+      <div class="grid">
+
+        <div class="stat">
+          <div class="number" id="transactionCount">
+            0
+          </div>
+          <p>Transactions Shown</p>
+        </div>
+
+        <div class="stat">
+          <div class="number" id="pageSavings">
+            $0.00
+          </div>
+          <p>Customer Savings</p>
+        </div>
+
+      </div>
+
+    </div>
+
+    <div id="transactionList"></div>
+
+    <div id="pagination" class="card" hidden>
+
+      <p id="pageNumber"
+         style="text-align:center">
+        Page 1
+      </p>
+
+      <div class="grid">
+
+        <button id="previousButton">
+          Previous
+        </button>
+
+        <button id="nextButton">
+          Next
+        </button>
+
+      </div>
+
+    </div>
+
+    <p style="font-size:13px;color:#666">
+      Transactions reflect recorded coupon
+      redemptions, not verified payment transactions.
+      Dates and times are displayed in your
+      device's local time zone.
+    </p>
+
+  </div>
+
+</main>
+
+<footer>
+  Restaurant Savings &copy; All rights reserved.
+</footer>
+
+<script>
+
+const SUPABASE_URL = "https://fwjyjguugaeqikkvbadh.supabase.co";
+const SUPABASE_KEY = "sb_publishable_ifVDDvGKQVPaN83w1elGgg_pn_ZBm1i";
+
+const client = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+const message =
+  document.getElementById("message");
+
+const restaurantSelect =
+  document.getElementById("restaurantSelect");
+
+const transactionList =
+  document.getElementById("transactionList");
+
+const previousButton =
+  document.getElementById("previousButton");
+
+const nextButton =
+  document.getElementById("nextButton");
+
+const refreshButton =
+  document.getElementById("refreshButton");
+
+const pageSize = 50;
+
+let currentPage = 0;
+let requestNumber = 0;
+
+function money(value) {
+
+  return Number(value || 0).toLocaleString(
+    "en-US",
+    {
+      style: "currency",
+      currency: "USD"
+    }
+  );
+
+}
+
+async function initialize() {
+
+  try {
+
+    const { data: authData, error: authError } =
+      await client.auth.getUser();
+
+    if (authError || !authData.user) {
+
+      document.getElementById(
+        "loginRequired"
+      ).hidden = false;
+
+      message.textContent = "";
+
+      return;
+
+    }
+
+    const { data: memberships, error: memberError } =
+      await client
+        .from("restaurant_members")
+        .select("restaurant_id,member_role")
+        .eq("user_id", authData.user.id)
+        .in("member_role", ["owner", "manager"]);
+
+    if (memberError) throw memberError;
+
+    if (!memberships.length) {
+
+      message.textContent =
+        "No authorized restaurants found.";
+
+      return;
+
+    }
+
+    const restaurantIds = memberships.map(
+      item => item.restaurant_id
+    );
+
+    const { data: restaurants, error } =
+      await client
+        .from("restaurants")
+        .select("id,name")
+        .in("id", restaurantIds)
+        .order("name");
+
+    if (error) throw error;
+
+    if (!restaurants.length) {
+
+      message.textContent =
+        "No restaurants found.";
+
+      return;
+
+    }
+
+    restaurantSelect.replaceChildren();
+
+    for (const restaurant of restaurants) {
+
+      const option =
+        document.createElement("option");
+
+      option.value = restaurant.id;
+      option.textContent = restaurant.name;
+
+      restaurantSelect.appendChild(option);
+
+    }
+
+    document.getElementById(
+      "historyPage"
+    ).hidden = false;
+
+    await loadTransactions();
+
+  } catch (error) {
+
+    message.textContent =
+      "Unable to load transaction history: " +
+      error.message;
+
+    console.error(error);
+
+  }
+
+}
+
+function addDetail(card, label, value, isFinal) {
+
+  const row = document.createElement("div");
+
+  row.className = isFinal
+    ? "detail final"
+    : "detail";
+
+  const title = document.createElement("span");
+  title.textContent = label;
+
+  const amount = document.createElement("strong");
+  amount.textContent = value;
+
+  row.append(title, amount);
+
+  card.appendChild(row);
+
+}
+
+function createTransaction(transaction) {
+
+  const card = document.createElement("div");
+
+  card.className = "transaction";
+
+  const heading = document.createElement("h3");
+
+  heading.textContent = "Coupon Transaction";
+
+  const status = document.createElement("span");
+
+  status.className = "status";
+  status.textContent = "Redeemed";
+
+  const date = document.createElement("p");
+
+  date.textContent = new Date(
+    transaction.redeemed_at
+  ).toLocaleString("en-US");
+
+  card.append(heading, status, date);
+
+  addDetail(
+    card,
+    "Original Purchase",
+    money(transaction.purchase_amount),
+    false
+  );
+
+  addDetail(
+    card,
+    "Customer Discount",
+    "-" + money(transaction.discount_amount),
+    false
+  );
+
+  addDetail(
+    card,
+    "Final Amount",
+    money(transaction.final_amount),
+    true
+  );
+
+  const reference = document.createElement("p");
+
+  reference.className = "reference";
+
+  reference.textContent =
+    "Reference: " + transaction.transaction_id;
+
+  card.appendChild(reference);
+
+  return card;
+
+}
+
+async function loadTransactions() {
+
+  const requestId = ++requestNumber;
+
+  message.textContent = "Loading transactions...";
+
+  transactionList.replaceChildren();
+
+  document.getElementById(
+    "summary"
+  ).hidden = true;
+
+  document.getElementById(
+    "pagination"
+  ).hidden = true;
+
+  previousButton.disabled = true;
+  nextButton.disabled = true;
+  refreshButton.disabled = true;
+
+  try {
+
+    const { data, error } = await client.rpc(
+      "get_restaurant_transactions",
+      {
+        p_restaurant_id: restaurantSelect.value,
+        p_limit: pageSize + 1,
+        p_offset: currentPage * pageSize
+      }
+    );
+
+    if (requestId !== requestNumber) return;
+
+    if (error) throw error;
+
+    const transactions = data || [];
+
+    const hasNextPage =
+      transactions.length > pageSize;
+
+    const visibleTransactions =
+      transactions.slice(0, pageSize);
+
+    let totalSavings = 0;
+
+    for (const transaction of visibleTransactions) {
+
+      totalSavings += Number(
+        transaction.discount_amount || 0
+      );
+
+      transactionList.appendChild(
+        createTransaction(transaction)
+      );
+
+    }
+
+    document.getElementById(
+      "transactionCount"
+    ).textContent = visibleTransactions.length;
+
+    document.getElementById(
+      "pageSavings"
+    ).textContent = money(totalSavings);
+
+    document.getElementById(
+      "pageNumber"
+    ).textContent = "Page " + (currentPage + 1);
+
+    document.getElementById(
+      "summary"
+    ).hidden = false;
+
+    document.getElementById(
+      "pagination"
+    ).hidden = false;
+
+    previousButton.disabled = currentPage === 0;
+
+    nextButton.disabled = !hasNextPage;
+
+    message.textContent =
+      visibleTransactions.length === 0
+        ? "No coupon transactions found."
+        : "";
+
+  } catch (error) {
+
+    if (requestId !== requestNumber) return;
+
+    message.textContent =
+      "Transaction error: " + error.message;
+
+    console.error(error);
+
+  } finally {
+
+    if (requestId === requestNumber) {
+
+      refreshButton.disabled = false;
+
+    }
+
+  }
+
+}
+
+restaurantSelect.addEventListener(
+  "change",
+  function() {
+
+    currentPage = 0;
+
+    loadTransactions();
+
+  }
+);
+
+refreshButton.addEventListener(
+  "click",
+  function() {
+
+    currentPage = 0;
+
+    loadTransactions();
+
+  }
+);
+
+previousButton.addEventListener(
+  "click",
+  function() {
+
+    if (currentPage > 0) {
+
+      currentPage--;
+
+      loadTransactions();
+
+    }
+
+  }
+);
+
+nextButton.addEventListener(
+  "click",
+  function() {
+
+    currentPage++;
+
+    loadTransactions();
+
+  }
+);
+
+initialize();
+
+</script>
+
+</body>
+</html>
