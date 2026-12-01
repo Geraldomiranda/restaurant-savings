@@ -1,1 +1,566 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+
+<title>Claim Coupon | Restaurant Savings</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+
+<style>
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f5f7f5;
+  color: #222;
+}
+
+header {
+  background: #146b3a;
+  color: white;
+  padding: 25px;
+  text-align: center;
+}
+
+header a {
+  color: white;
+}
+
+.container {
+  max-width: 500px;
+  margin: 25px auto;
+  padding: 15px;
+}
+
+.card {
+  background: white;
+  padding: 25px;
+  border-radius: 15px;
+  margin-bottom: 20px;
+  text-align: center;
+  box-shadow: 0 3px 12px #00000012;
+}
+
+button, .button {
+  display: block;
+  width: 100%;
+  background: #146b3a;
+  color: white;
+  border: none;
+  padding: 15px;
+  margin-top: 15px;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: bold;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+input {
+  width: 100%;
+  padding: 14px;
+  margin: 8px 0;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  font-size: 16px;
+}
+
+.amount {
+  font-size: 48px;
+  font-weight: bold;
+  color: #146b3a;
+}
+
+#message {
+  text-align: center;
+  line-height: 1.5;
+  color: #b91c1c;
+  overflow-wrap: anywhere;
+}
+
+#qrcode {
+  display: flex;
+  justify-content: center;
+  margin: 25px auto;
+}
+
+#qrcode img {
+  max-width: 100%;
+  height: auto;
+}
+
+#couponCode {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  background: #f5f7f5;
+  padding: 12px;
+  border-radius: 8px;
+}
+
+.success {
+  background: #e8f5e9;
+  color: #146b3a;
+  padding: 12px;
+  border-radius: 8px;
+  font-weight: bold;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>Restaurant Savings</h1>
+  <p>Eat More. Spend Less.</p>
+  <a href="/">Back to Homepage</a>
+</header>
+
+<div class="container">
+
+  <p id="message" role="status"></p>
+
+  <div class="card" id="loginCard" hidden>
+
+    <h2>Log In to Claim Your Coupon</h2>
+
+    <form id="loginForm">
+
+      <input
+        id="email"
+        type="email"
+        placeholder="Email address"
+        autocomplete="email"
+        required
+      >
+
+      <input
+        id="password"
+        type="password"
+        placeholder="Password"
+        autocomplete="current-password"
+        required
+      >
+
+      <button type="submit" id="loginButton">
+        Log In
+      </button>
+
+    </form>
+
+    <a class="button" href="/account.html">
+      Create an Account
+    </a>
+
+  </div>
+
+  <div class="card" id="offerCard" hidden>
+
+    <h2 id="restaurantName"></h2>
+
+    <div class="amount" id="offerAmount"></div>
+
+    <p id="offerMinimum"></p>
+
+    <p id="membershipStatus"></p>
+
+    <button id="claimButton" disabled>
+      Claim My Coupon
+    </button>
+
+    <a class="button" id="vipButton"
+       href="/account.html" hidden>
+      Become a VIP Member
+    </a>
+
+    <p>
+      One discount per restaurant per day.
+    </p>
+
+  </div>
+
+  <div class="card" id="couponCard" hidden>
+
+    <div class="success">
+      Coupon Successfully Claimed
+    </div>
+
+    <h2 id="couponRestaurant"></h2>
+
+    <div class="amount" id="couponAmount"></div>
+
+    <p id="couponMinimum"></p>
+
+    <div id="qrcode"></div>
+
+    <p>Present this QR code before paying.</p>
+
+    <p id="couponExpiration"></p>
+
+    <p><strong>Manual Coupon Code</strong></p>
+
+    <div id="couponCode"></div>
+
+    <button id="copyButton">
+      Copy Coupon Code
+    </button>
+
+    <p>
+      Keep this page open until your coupon
+      has been redeemed.
+    </p>
+
+    <p>
+      This coupon can only be redeemed once.
+    </p>
+
+    <a class="button" href="/">
+      Browse More Restaurants
+    </a>
+
+  </div>
+
+</div>
+
+<script>
+
+const SUPABASE_URL = "https://fwjyjguugaeqikkvbadh.supabase.co";
+const SUPABASE_KEY = "sb_publishable_ifVDDvGKQVPaN83w1elGgg_pn_ZBm1i";
+
+const client = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+const offerId =
+  new URLSearchParams(window.location.search)
+    .get("offer");
+
+const message = document.getElementById("message");
+
+const loginCard = document.getElementById("loginCard");
+
+const offerCard = document.getElementById("offerCard");
+
+const couponCard = document.getElementById("couponCard");
+
+const claimButton = document.getElementById("claimButton");
+
+let selectedOffer = null;
+
+let selectedRestaurant = null;
+
+let currentCouponCode = "";
+
+function money(value) {
+  return "$" + Number(value).toFixed(2);
+}
+
+async function initialize() {
+
+  message.textContent = "Loading discount...";
+
+  loginCard.hidden = true;
+
+  offerCard.hidden = true;
+
+  claimButton.disabled = true;
+
+  try {
+
+    if (!offerId ||
+        !/^[0-9a-f-]{36}$/i.test(offerId)) {
+
+      throw new Error("Invalid discount link.");
+
+    }
+
+    const { data: authData } =
+      await client.auth.getUser();
+
+    if (!authData.user) {
+
+      loginCard.hidden = false;
+
+      message.textContent = "";
+
+      return;
+
+    }
+
+    const { data: offer, error: offerError } =
+      await client
+        .from("offer_directory")
+        .select(
+          "id,restaurant_id,title," +
+          "discount_amount,minimum_purchase,vip_only"
+        )
+        .eq("id", offerId)
+        .single();
+
+    if (offerError || !offer) {
+
+      throw new Error(
+        "This discount is no longer available."
+      );
+
+    }
+
+    selectedOffer = offer;
+
+    const { data: restaurant, error: restaurantError } =
+      await client
+        .from("restaurant_directory")
+        .select("id,name")
+        .eq("id", offer.restaurant_id)
+        .single();
+
+    if (restaurantError || !restaurant) {
+
+      throw new Error("Restaurant unavailable.");
+
+    }
+
+    selectedRestaurant = restaurant;
+
+    document.getElementById("restaurantName")
+      .textContent = restaurant.name;
+
+    document.getElementById("offerAmount")
+      .textContent = "$" + offer.discount_amount + " OFF";
+
+    document.getElementById("offerMinimum")
+      .textContent =
+        "Minimum purchase: " +
+        money(offer.minimum_purchase);
+
+    offerCard.hidden = false;
+
+    const { data: vipData, error: vipError } =
+      await client.rpc("get_my_vip_status");
+
+    if (vipError) {
+
+      throw new Error(
+        "Unable to verify membership."
+      );
+
+    }
+
+    const membership = Array.isArray(vipData)
+      ? vipData[0]
+      : vipData;
+
+    const isVip = membership?.is_vip === true;
+
+    const eligible = !offer.vip_only || isVip;
+
+    document.getElementById("membershipStatus")
+      .textContent = isVip
+        ? "VIP Membership Active"
+        : offer.vip_only
+          ? "VIP Membership Required"
+          : "Available to Everyone";
+
+    document.getElementById("vipButton")
+      .hidden = eligible;
+
+    claimButton.disabled = !eligible;
+
+    message.textContent = "";
+
+  } catch (error) {
+
+    message.textContent = error.message;
+
+  }
+
+}
+
+document.getElementById("loginForm")
+  .addEventListener("submit", async function(event) {
+
+    event.preventDefault();
+
+    const button = document.getElementById("loginButton");
+
+    button.disabled = true;
+
+    message.textContent = "Logging in...";
+
+    try {
+
+      const { error } =
+        await client.auth.signInWithPassword({
+
+          email: document.getElementById("email")
+            .value.trim(),
+
+          password: document.getElementById("password")
+            .value
+
+        });
+
+      if (error) throw error;
+
+      document.getElementById("password").value = "";
+
+      await initialize();
+
+    } catch (error) {
+
+      message.textContent = error.message;
+
+    } finally {
+
+      button.disabled = false;
+
+    }
+
+  });
+
+claimButton.addEventListener("click", async function() {
+
+  if (!selectedOffer || !selectedRestaurant) return;
+
+  if (!confirm(
+    "Claim this discount? Any previous unused coupon " +
+    "for this restaurant will be canceled."
+  )) return;
+
+  claimButton.disabled = true;
+
+  message.textContent = "Creating your coupon...";
+
+  try {
+
+    const { data, error } =
+      await client.rpc("claim_restaurant_coupon", {
+
+        p_offer_id: selectedOffer.id
+
+      });
+
+    if (error) throw error;
+
+    const coupon = Array.isArray(data)
+      ? data[0]
+      : data;
+
+    if (!coupon || !coupon.coupon_code) {
+
+      throw new Error("Unable to generate coupon.");
+
+    }
+
+    currentCouponCode = coupon.coupon_code;
+
+    document.getElementById("couponRestaurant")
+      .textContent = selectedRestaurant.name;
+
+    document.getElementById("couponAmount")
+      .textContent =
+        "$" + Number(coupon.discount_amount) + " OFF";
+
+    document.getElementById("couponMinimum")
+      .textContent =
+        "Minimum purchase: " +
+        money(coupon.minimum_purchase);
+
+    document.getElementById("couponExpiration")
+      .textContent = coupon.expires_at
+        ? "Expires: " +
+          new Date(coupon.expires_at).toLocaleString()
+        : "Valid while the restaurant offer remains eligible.";
+
+    document.getElementById("couponCode")
+      .textContent = currentCouponCode;
+
+    offerCard.hidden = true;
+
+    couponCard.hidden = false;
+
+    message.textContent = "";
+
+    const qrContainer = document.getElementById("qrcode");
+
+    qrContainer.replaceChildren();
+
+    try {
+
+      new QRCode(qrContainer, {
+
+        text: currentCouponCode,
+
+        width: 220,
+
+        height: 220,
+
+        correctLevel: QRCode.CorrectLevel.M
+
+      });
+
+    } catch (qrError) {
+
+      qrContainer.textContent =
+        "QR unavailable. Use the manual coupon code below.";
+
+    }
+
+  } catch (error) {
+
+    message.textContent = error.message;
+
+    claimButton.disabled = false;
+
+  }
+
+});
+
+document.getElementById("copyButton")
+  .addEventListener("click", async function() {
+
+    if (!currentCouponCode) return;
+
+    try {
+
+      await navigator.clipboard.writeText(
+        currentCouponCode
+      );
+
+      alert("Coupon code copied.");
+
+    } catch (error) {
+
+      alert("Please copy the manual coupon code.");
+
+    }
+
+  });
+
+initialize();
+
+</script>
+
+</body>
+</html>
+
