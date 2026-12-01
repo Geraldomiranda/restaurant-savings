@@ -1,0 +1,524 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport"
+content="width=device-width, initial-scale=1.0">
+
+<title>Manage Restaurant Menu</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f4f7f4;
+  color: #222;
+}
+
+header {
+  background: #146b3a;
+  color: white;
+  padding: 25px;
+  text-align: center;
+}
+
+header a {
+  color: white;
+}
+
+main {
+  max-width: 800px;
+  margin: auto;
+  padding: 20px;
+}
+
+.card {
+  background: white;
+  padding: 22px;
+  border-radius: 12px;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 8px #00000010;
+}
+
+h2 {
+  color: #146b3a;
+}
+
+select, input {
+  width: 100%;
+  padding: 12px;
+  margin: 12px 0;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  font-size: 16px;
+}
+
+button, .button {
+  background: #146b3a;
+  color: white;
+  padding: 14px 20px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 16px;
+  text-decoration: none;
+  display: inline-block;
+  margin: 5px 0;
+}
+
+button:disabled {
+  opacity: 0.5;
+}
+
+.delete {
+  background: #b91c1c;
+}
+
+#message {
+  overflow-wrap: anywhere;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+
+  <h1>Restaurant Savings</h1>
+
+  <p>Manage Restaurant Menu</p>
+
+  <a href="/restaurant-dashboard.html">
+    Back to Restaurant Dashboard
+  </a>
+
+</header>
+
+<main>
+
+<p id="message" role="status"></p>
+
+<div id="loginRequired" class="card" hidden>
+
+  <h2>Please Log In</h2>
+
+  <a class="button" href="/account.html">
+    Log In
+  </a>
+
+</div>
+
+<div id="management" hidden>
+
+  <div class="card">
+
+    <h2>Select Restaurant</h2>
+
+    <select id="restaurantSelect"></select>
+
+    <p id="restaurantStatus"></p>
+
+  </div>
+
+  <div id="uploadCard" class="card" hidden>
+
+    <h2>Upload Restaurant Menu</h2>
+
+    <p>
+      Upload your current food and drink menu
+      as a PDF document.
+    </p>
+
+    <form id="menuForm">
+
+      <input
+        type="file"
+        id="menuFile"
+        accept="application/pdf,.pdf"
+        required
+      >
+
+      <p>PDF only. Maximum file size: 10 MB.</p>
+
+      <p>
+        Uploading a new menu will replace
+        your existing menu.
+      </p>
+
+      <button id="uploadButton" type="submit">
+        Upload / Replace Menu
+      </button>
+
+    </form>
+
+  </div>
+
+  <div class="card">
+
+    <h2>Current Restaurant Menu</h2>
+
+    <p id="menuStatus">Checking menu...</p>
+
+    <div id="menuActions" hidden>
+
+      <button id="viewButton">
+        View Menu
+      </button>
+
+      <button id="deleteButton" class="delete">
+        Delete Menu
+      </button>
+
+    </div>
+
+  </div>
+
+</div>
+
+</main>
+
+<script>
+
+const SUPABASE_URL = "https://fwjyjguugaeqikkvbadh.supabase.co";
+const SUPABASE_KEY = "sb_publishable_ifVDDvGKQVPaN83w1elGgg_pn_ZBm1i";
+
+const client = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+const bucket = "restaurant-menus";
+
+const el = id => document.getElementById(id);
+
+const message = el("message");
+
+const restaurantSelect = el("restaurantSelect");
+
+let restaurants = [];
+let busy = false;
+let loadVersion = 0;
+
+function setBusy(value) {
+
+  busy = value;
+
+  restaurantSelect.disabled = value;
+
+  el("uploadButton").disabled = value;
+
+  el("deleteButton").disabled = value;
+
+  el("viewButton").disabled = value;
+
+}
+
+function menuPath() {
+
+  return restaurantSelect.value + "/menu.pdf";
+
+}
+
+async function initialize() {
+
+  try {
+
+    const { data, error } =
+      await client.auth.getUser();
+
+    if (error || !data.user) {
+
+      el("loginRequired").hidden = false;
+
+      return;
+
+    }
+
+    const { data: memberships, error: memberError } =
+      await client
+        .from("restaurant_members")
+        .select("restaurant_id")
+        .eq("user_id", data.user.id)
+        .in("member_role", ["owner", "manager"]);
+
+    if (memberError) throw memberError;
+
+    if (!memberships.length) {
+
+      message.textContent =
+        "No restaurants assigned to your account.";
+
+      return;
+
+    }
+
+    const ids = memberships.map(
+      item => item.restaurant_id
+    );
+
+    const { data: records, error: restaurantError } =
+      await client
+        .from("restaurants")
+        .select("id,name,status")
+        .in("id", ids);
+
+    if (restaurantError) throw restaurantError;
+
+    restaurants = records;
+
+    for (const restaurant of restaurants) {
+
+      const option = document.createElement("option");
+
+      option.value = restaurant.id;
+
+      option.textContent = restaurant.name;
+
+      restaurantSelect.appendChild(option);
+
+    }
+
+    el("management").hidden = false;
+
+    await loadMenu();
+
+  } catch (error) {
+
+    message.textContent = error.message;
+
+  }
+
+}
+
+async function loadMenu() {
+
+  const version = ++loadVersion;
+
+  const restaurant = restaurants.find(
+    item => item.id === restaurantSelect.value
+  );
+
+  el("menuActions").hidden = true;
+
+  el("uploadCard").hidden = true;
+
+  if (!restaurant) return;
+
+  el("restaurantStatus").textContent =
+    "Status: " + restaurant.status;
+
+  el("uploadCard").hidden =
+    restaurant.status !== "approved";
+
+  el("menuStatus").textContent =
+    "Checking menu...";
+
+  try {
+
+    const { data, error } = await client.storage
+      .from(bucket)
+      .list(restaurant.id, {
+        search: "menu.pdf"
+      });
+
+    if (version !== loadVersion) return;
+
+    if (error) throw error;
+
+    const menu = data.find(
+      file => file.name === "menu.pdf"
+    );
+
+    if (menu) {
+
+      el("menuStatus").textContent =
+        "Your restaurant menu is uploaded.";
+
+      el("menuActions").hidden = false;
+
+    } else {
+
+      el("menuStatus").textContent =
+        "No menu uploaded yet.";
+
+    }
+
+  } catch (error) {
+
+    el("menuStatus").textContent =
+      "Unable to check menu: " + error.message;
+
+  }
+
+}
+
+el("menuForm").addEventListener(
+  "submit",
+  async function(event) {
+
+    event.preventDefault();
+
+    if (busy) return;
+
+    const file = el("menuFile").files[0];
+
+    if (!file || file.type !== "application/pdf") {
+
+      message.textContent =
+        "Please select a PDF document.";
+
+      return;
+
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+
+      message.textContent =
+        "Menu must be 10 MB or smaller.";
+
+      return;
+
+    }
+
+    if (!confirm(
+      "Upload this menu and replace any existing menu?"
+    )) return;
+
+    setBusy(true);
+
+    message.textContent = "Uploading menu...";
+
+    try {
+
+      const signature =
+        await file.slice(0, 5).text();
+
+      if (signature !== "%PDF-") {
+
+        throw new Error("Invalid PDF document.");
+
+      }
+
+      const { error } = await client.storage
+        .from(bucket)
+        .upload(menuPath(), file, {
+          contentType: "application/pdf",
+          upsert: true,
+          cacheControl: "60"
+        });
+
+      if (error) throw error;
+
+      el("menuForm").reset();
+
+      message.textContent =
+        "Restaurant menu uploaded successfully!";
+
+      await loadMenu();
+
+    } catch (error) {
+
+      message.textContent = error.message;
+
+    } finally {
+
+      setBusy(false);
+
+    }
+
+  }
+);
+
+el("viewButton").addEventListener(
+  "click",
+  async function() {
+
+    if (busy) return;
+
+    setBusy(true);
+
+    try {
+
+      const { data, error } = await client.storage
+        .from(bucket)
+        .createSignedUrl(menuPath(), 600);
+
+      if (error) throw error;
+
+      window.location.href = data.signedUrl;
+
+    } catch (error) {
+
+      message.textContent = error.message;
+
+    } finally {
+
+      setBusy(false);
+
+    }
+
+  }
+);
+
+el("deleteButton").addEventListener(
+  "click",
+  async function() {
+
+    if (busy) return;
+
+    if (!confirm("Delete your restaurant menu?")) {
+      return;
+    }
+
+    setBusy(true);
+
+    try {
+
+      const { error } = await client.storage
+        .from(bucket)
+        .remove([menuPath()]);
+
+      if (error) throw error;
+
+      message.textContent =
+        "Restaurant menu deleted successfully.";
+
+      await loadMenu();
+
+    } catch (error) {
+
+      message.textContent = error.message;
+
+    } finally {
+
+      setBusy(false);
+
+    }
+
+  }
+);
+
+restaurantSelect.addEventListener(
+  "change",
+  loadMenu
+);
+
+initialize();
+
+</script>
+
+</body>
+</html>
