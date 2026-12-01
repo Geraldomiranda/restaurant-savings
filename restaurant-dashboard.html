@@ -282,6 +282,109 @@ const client = window.supabase.createClient(
 
 const message = document.getElementById("message");
 
+  
+async function loadRestaurantStatistics(restaurantId, card) {
+
+  const stats = document.createElement("div");
+
+  stats.style.cssText =
+    "display:grid;" +
+    "grid-template-columns:repeat(2,minmax(0,1fr));" +
+    "gap:12px;" +
+    "margin:20px 0;";
+
+  try {
+
+    const { data, error } = await client.rpc(
+      "get_restaurant_statistics",
+      {
+        p_restaurant_id: restaurantId
+      }
+    );
+
+    if (error) throw error;
+
+    const result = Array.isArray(data)
+      ? data[0]
+      : data;
+
+    if (!result) {
+      throw new Error("Statistics unavailable");
+    }
+
+    const money = value =>
+      "$" + Number(value || 0).toFixed(2);
+
+    const items = [
+
+      ["Coupons Redeemed",
+        result.coupons_redeemed],
+
+      ["Customer Savings",
+        money(result.total_customer_savings)],
+
+      ["Purchase Volume",
+        money(result.total_purchase_volume)],
+
+      ["Sales After Discounts",
+        money(result.sales_after_discounts)],
+
+      ["Unique Customers",
+        result.unique_customers],
+
+      ["Active Discounts",
+        result.active_discounts]
+
+    ];
+
+    for (const item of items) {
+
+      const box = document.createElement("div");
+
+      box.style.cssText =
+        "background:#e8f5e9;" +
+        "padding:18px 10px;" +
+        "border-radius:10px;" +
+        "text-align:center;" +
+        "overflow-wrap:anywhere;";
+
+      const value = document.createElement("h2");
+
+      value.style.cssText =
+        "color:#146b3a;margin:0 0 8px;";
+
+      value.textContent = item[1];
+
+      const label = document.createElement("p");
+
+      label.style.cssText =
+        "font-size:14px;margin:0;";
+
+      label.textContent = item[0];
+
+      box.append(value, label);
+
+      stats.appendChild(box);
+
+    }
+
+    card.appendChild(stats);
+
+  } catch (error) {
+
+    const notice = document.createElement("p");
+
+    notice.textContent =
+      "Performance statistics unavailable.";
+
+    card.appendChild(notice);
+
+    console.error(error);
+
+  }
+
+}
+
 async function loadDashboard() {
 
   try {
