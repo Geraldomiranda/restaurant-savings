@@ -449,7 +449,7 @@ async function loadDashboard() {
 
       if (restaurantError) throw restaurantError;
 
-      restaurants.forEach(restaurant => {
+     for (const restaurant of restaurants) {
 
         const card = document.createElement("div");
         card.className = "card";
@@ -498,7 +498,17 @@ async function loadDashboard() {
 
         }
 
-        restaurantList.appendChild(card);
+        
+if (["owner", "manager"].includes(membership.member_role)) {
+  await loadRestaurantStatistics(restaurant.id, card);
+}
+
+restaurantList.appendChild(card);
+
+      }
+
+    }
+
 
       });
 
