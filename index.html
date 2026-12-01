@@ -235,10 +235,9 @@ async function searchRestaurants(event) {
 
     const params = new URLSearchParams();
 
-    params.set(
-      "select",
-      "id,name,description,city,state,zip_code"
-    );
+   
+params.set("select","id,name,description,city,state,zip_code,address,public_phone,website,cuisine_type,business_hours");
+
 
     if (/^\d{5}$/.test(location)) {
       params.set("zip_code", "eq." + location);
