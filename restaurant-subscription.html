@@ -1,0 +1,542 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport"
+content="width=device-width, initial-scale=1.0">
+
+<title>Restaurant Membership | Restaurant Savings</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f4f7f5;
+  color: #222;
+}
+
+header {
+  background: #146b3a;
+  color: white;
+  padding: 25px 15px;
+  text-align: center;
+}
+
+header a {
+  color: white;
+}
+
+main {
+  max-width: 950px;
+  margin: 25px auto;
+  padding: 15px;
+}
+
+.card {
+  background: white;
+  padding: 25px;
+  border-radius: 14px;
+  margin-bottom: 20px;
+  box-shadow: 0 3px 12px rgba(0,0,0,.08);
+}
+
+h2, h3 {
+  color: #146b3a;
+}
+
+.plans {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(250px, 1fr));
+  gap: 20px;
+}
+
+.price {
+  font-size: 40px;
+  font-weight: bold;
+  color: #146b3a;
+}
+
+.price span {
+  font-size: 16px;
+  font-weight: normal;
+}
+
+button, .button {
+  display: block;
+  width: 100%;
+  padding: 14px;
+  border: none;
+  border-radius: 8px;
+  background: #146b3a;
+  color: white;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+  text-decoration: none;
+  text-align: center;
+}
+
+button:disabled {
+  background: #aaa;
+  cursor: not-allowed;
+}
+
+select {
+  width: 100%;
+  padding: 13px;
+  font-size: 16px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+}
+
+li {
+  margin-bottom: 12px;
+}
+
+.premium {
+  border: 2px solid #146b3a;
+}
+
+.notice {
+  background: #e8f5e9;
+  padding: 15px;
+  border-radius: 8px;
+  line-height: 1.6;
+}
+
+#message {
+  white-space: pre-wrap;
+  text-align: center;
+  line-height: 1.5;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>Restaurant Savings</h1>
+  <p>Manage Restaurant Subscription</p>
+  <a href="/restaurant-dashboard.html">
+    Back to Restaurant Dashboard
+  </a>
+</header>
+
+<main>
+
+<p id="message" role="status">
+  Loading membership information...
+</p>
+
+<div id="loginRequired" class="card" hidden>
+  <h2>Please Log In</h2>
+  <a class="button" href="/account.html">
+    Log In
+  </a>
+</div>
+
+<div id="subscriptionPage" hidden>
+
+  <div class="card">
+    <h2>Select Your Restaurant</h2>
+    <select id="restaurantSelect"></select>
+  </div>
+
+  <div class="card">
+    <h2>Current Membership</h2>
+
+    <p>
+      Plan:
+      <strong id="currentPlan">Loading...</strong>
+    </p>
+
+    <p>
+      Status:
+      <strong id="currentStatus">Loading...</strong>
+    </p>
+
+    <p>
+      Current Period Ends:
+      <strong id="expiration">—</strong>
+    </p>
+  </div>
+
+  <h2>Choose Your Membership</h2>
+
+  <div class="plans">
+
+    <div class="card">
+
+      <h2>Basic Membership</h2>
+
+      <div class="price">
+        $49<span>/month</span>
+      </div>
+
+      <ul>
+        <li>Restaurant listing</li>
+        <li>Restaurant logo</li>
+        <li>Cover picture</li>
+        <li>5 gallery pictures</li>
+        <li>Restaurant menu</li>
+        <li>Create and manage discounts</li>
+        <li>QR coupon redemption</li>
+        <li>Sales and performance reports</li>
+        <li>Transaction history</li>
+      </ul>
+
+      <button id="basicButton" disabled>
+        Choose Basic
+      </button>
+
+    </div>
+
+    <div class="card premium">
+
+      <h2>Premium Membership</h2>
+
+      <div class="price">
+        $99<span>/month</span>
+      </div>
+
+      <ul>
+        <li>Restaurant listing</li>
+        <li>Restaurant logo</li>
+        <li>Cover picture</li>
+        <li>20 gallery pictures</li>
+        <li>Restaurant menu</li>
+        <li>Create and manage discounts</li>
+        <li>QR coupon redemption</li>
+        <li>Sales and performance reports</li>
+        <li>Transaction history</li>
+      </ul>
+
+      <button id="premiumButton" disabled>
+        Choose Premium
+      </button>
+
+    </div>
+
+  </div>
+
+  <div class="notice">
+    Restaurant subscriptions are currently
+    in development. Checkout is not yet enabled.
+    No real payments will be collected.
+  </div>
+
+</div>
+
+</main>
+
+<script>
+const SUPABASE_URL = "https://fwjyjguugaeqikkvbadh.supabase.co";
+const SUPABASE_KEY = "sb_publishable_ifVDDvGKQVPaN83w1elGgg_pn_ZBm1i";
+
+
+const client = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+const message =
+  document.getElementById("message");
+
+const restaurantSelect =
+  document.getElementById("restaurantSelect");
+
+const basicButton =
+  document.getElementById("basicButton");
+
+const premiumButton =
+  document.getElementById("premiumButton");
+
+// Keep payments disabled during development.
+
+const CHECKOUT_ENABLED = false;
+
+let requestNumber = 0;
+
+const planNames = {
+  restaurant_basic: "Basic Membership",
+  restaurant_premium: "Premium Membership",
+  none: "No Paid Membership"
+};
+
+async function loadMembership() {
+
+  const request = ++requestNumber;
+
+  basicButton.disabled = true;
+  premiumButton.disabled = true;
+
+  message.textContent =
+    "Checking membership...";
+
+  document.getElementById(
+    "currentPlan"
+  ).textContent = "Loading...";
+
+  document.getElementById(
+    "currentStatus"
+  ).textContent = "Loading...";
+
+  document.getElementById(
+    "expiration"
+  ).textContent = "—";
+
+  try {
+
+    const { data, error } = await client.rpc(
+      "get_restaurant_subscription_status",
+      {
+        p_restaurant_id: restaurantSelect.value
+      }
+    );
+
+    if (request !== requestNumber) return;
+
+    if (error || !data?.length) {
+      throw new Error(
+        "Unable to load membership."
+      );
+    }
+
+    const membership = data[0];
+
+    document.getElementById(
+      "currentPlan"
+    ).textContent =
+      planNames[membership.membership_plan]
+      || membership.membership_plan;
+
+    document.getElementById(
+      "currentStatus"
+    ).textContent =
+      membership.membership_status;
+
+    document.getElementById(
+      "expiration"
+    ).textContent =
+      membership.membership_expires_at
+      ? new Date(
+          membership.membership_expires_at
+        ).toLocaleDateString("en-US")
+      : "—";
+
+    if (membership.has_subscription) {
+
+      message.textContent =
+        "This restaurant already has a subscription.";
+
+    } else {
+
+      message.textContent = "";
+
+      basicButton.disabled =
+        !CHECKOUT_ENABLED;
+
+      premiumButton.disabled =
+        !CHECKOUT_ENABLED;
+
+    }
+
+  } catch (error) {
+
+    if (request !== requestNumber) return;
+
+    message.textContent = error.message;
+
+  }
+
+}
+
+async function startCheckout(plan) {
+
+  if (!CHECKOUT_ENABLED) return;
+
+  basicButton.disabled = true;
+  premiumButton.disabled = true;
+  restaurantSelect.disabled = true;
+
+  message.textContent =
+    "Opening secure Stripe checkout...";
+
+  try {
+
+    const { data, error } =
+      await client.functions.invoke(
+        "create-checkout-session",
+        {
+          body: {
+            plan: plan,
+            restaurant_id: restaurantSelect.value
+          }
+        }
+      );
+
+    if (error || !data?.url) {
+      throw new Error(
+        "Unable to open checkout."
+      );
+    }
+
+    const checkoutUrl = new URL(data.url);
+
+    if (
+      checkoutUrl.protocol !== "https:" ||
+      checkoutUrl.hostname !== "checkout.stripe.com"
+    ) {
+      throw new Error(
+        "Invalid checkout address."
+      );
+    }
+
+    window.location.href = checkoutUrl.href;
+
+  } catch (error) {
+
+    restaurantSelect.disabled = false;
+
+    await loadMembership();
+
+    message.textContent = error.message;
+
+  }
+
+}
+
+basicButton.addEventListener(
+  "click",
+  () => startCheckout("restaurant_basic")
+);
+
+premiumButton.addEventListener(
+  "click",
+  () => startCheckout("restaurant_premium")
+);
+
+restaurantSelect.addEventListener(
+  "change",
+  loadMembership
+);
+
+async function initialize() {
+
+  try {
+
+    const {
+      data: authData,
+      error: authError
+    } = await client.auth.getUser();
+
+    if (authError || !authData?.user) {
+
+      message.textContent = "";
+
+      document.getElementById(
+        "loginRequired"
+      ).hidden = false;
+
+      return;
+
+    }
+
+    const {
+      data: memberships,
+      error: membershipError
+    } = await client
+      .from("restaurant_members")
+      .select("restaurant_id")
+      .eq("user_id", authData.user.id)
+      .eq("member_role", "owner");
+
+    if (membershipError) {
+      throw membershipError;
+    }
+
+    if (!memberships?.length) {
+
+      message.textContent =
+        "Restaurant owner access is required.";
+
+      return;
+
+    }
+
+    const restaurantIds =
+      memberships.map(
+        item => item.restaurant_id
+      );
+
+    const {
+      data: restaurants,
+      error: restaurantError
+    } = await client
+      .from("restaurants")
+      .select("id,name,status")
+      .in("id", restaurantIds)
+      .eq("status", "approved");
+
+    if (restaurantError) {
+      throw restaurantError;
+    }
+
+    if (!restaurants?.length) {
+
+      message.textContent =
+        "No approved restaurants found.";
+
+      return;
+
+    }
+
+    for (const restaurant of restaurants) {
+
+      const option =
+        document.createElement("option");
+
+      option.value = restaurant.id;
+      option.textContent = restaurant.name;
+
+      restaurantSelect.appendChild(option);
+
+    }
+
+    document.getElementById(
+      "subscriptionPage"
+    ).hidden = false;
+
+    await loadMembership();
+
+  } catch (error) {
+
+    console.error(error);
+
+    message.textContent =
+      "Unable to load subscription page.";
+
+  }
+
+}
+
+initialize();
+
+</script>
+
+</body>
+</html>
